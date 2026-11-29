@@ -1,11 +1,13 @@
 // Each page's title and description, so tabs, bookmarks and history say where you are.
 // (Link previews in chats use the static Open Graph tags in index.html: crawlers don't run the app.)
 import { useEffect } from "react";
+import { storyBySlug } from "./news";
 
 const PAGES = {
   "/standings": ["Home", "Live standings: ratings, cup wins and characters for every racer."],
   "/schedule": ["Schedule", "The season night by night: upcoming cup nights, who's in, and every cup's results."],
   "/join": ["Join", "Join the cup being raced and enter your finishing place after each race of tonight's cup."],
+  "/news": ["League news", "Stories from the post-race interviews."],
   "/stats": ["Stats", "Every racer's season in numbers: cups, wins, top 3s, last places, best and worst head-to-head records."],
   "/playoffs": ["Playoffs", "The playoff picture: seeds, the bracket and who's on the bubble."],
   "/rules": ["Rules", "How the league works: scoring, qualifying, tiebreakers and playoffs."],
@@ -28,7 +30,9 @@ export function usePageTitle(pathname, league) {
     const [, first, second] = pathname.split("/");
     const [title, description] = PAGES["/" + first] || [null, null];
     const who = first === "standings" && second ? decodeURIComponent(second) : null;
-    document.title = [who, title, league].filter(Boolean).join(" · ");
-    if (description) setMeta("description", who ? `${who}'s season in the ${league}: every cup, tracks and head-to-heads.` : description);
+    const story = first === "news" && second ? storyBySlug(second) : null;
+    document.title = [story ? story.headline : who, title, league].filter(Boolean).join(" · ");
+    if (story) setMeta("description", story.dek);
+    else if (description) setMeta("description", who ? `${who}'s season in the ${league}: every cup, tracks and head-to-heads.` : description);
   }, [pathname, league]);
 }

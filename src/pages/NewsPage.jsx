@@ -1,0 +1,109 @@
+// #/news lists every story; #/news/:slug is one story, with links to the season of each racer in it.
+import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import Container from "@mui/material/Container";
+import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import Link from "@mui/material/Link";
+import { NEWS, storyBySlug } from "../lib/news";
+import { fmtDate } from "../lib/constants";
+import { playerSlug } from "../lib/standings";
+import { useLeagueData } from "../context/LeagueDataContext";
+import { colors } from "../theme";
+import NewsPicture from "../components/NewsPicture";
+import RacerFace from "../components/RacerFace";
+import { PageTitle } from "../components/PageBits";
+
+// The character a racer has raced most, for their face when they have no picture.
+function mainCharacter(cups, id) {
+  const n = new Map();
+  for (const c of cups) for (const r of c.results || []) if (r.p === id && r.character) n.set(r.character, (n.get(r.character) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([name]) => name)[0];
+}
+
+function Story({ story }) {
+  const { state } = useLeagueData();
+  const players = state ? state.players : [];
+  const racers = story.racers.map((n) => players.find((p) => p.name === n)).filter(Boolean);
+  const more = NEWS.filter((s) => s.slug !== story.slug).slice(0, 3);
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
+      <Link component={RouterLink} to="/news" sx={{ color: colors.link }}>League news</Link>
+      <Box component="article" sx={{ mt: 2 }}>
+        <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{story.kicker}</Typography>
+        <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", md: "2.25rem" }, lineHeight: 1.15, mt: 0.5 }}>{story.headline}</Typography>
+        <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
+        <Typography sx={{ color: colors.muted, fontSize: "0.9375rem", mt: 1.5 }}>
+          {story.byline} · Season {story.season}, Week {story.week} · {fmtDate(story.date)}
+        </Typography>
+        <NewsPicture picture={story.picture} sx={{ mt: 2.5 }} />
+        <Box sx={{ mt: 3, maxWidth: 680, fontSize: "1.0625rem", lineHeight: 1.6 }}>
+          {story.body.map((b, i) => b.quote ? (
+            <Box component="blockquote" key={i} sx={{ m: 0, my: 3, pl: 2, borderLeft: `3px solid ${colors.gold}` }}>
+              <Typography sx={{ fontWeight: 700, fontStyle: "italic", fontSize: "1.25rem", lineHeight: 1.4 }}>“{b.quote}”</Typography>
+              <Typography component="cite" sx={{ display: "block", color: colors.muted, fontStyle: "normal", mt: 0.75, fontSize: "0.9375rem" }}>{b.by}</Typography>
+            </Box>
+          ) : (
+            <Typography key={i} sx={{ my: 2, fontSize: "inherit", lineHeight: "inherit" }}>{b.p}</Typography>
+          ))}
+        </Box>
+      </Box>
+
+      {racers.length > 0 && (
+        <Box sx={{ mt: 4 }}>
+          <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.25rem", mb: 1 }}>In this story</Typography>
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+            {racers.map((p) => (
+              <Stack key={p.id} component={RouterLink} to={`/standings/${encodeURIComponent(playerSlug(players, p))}`} direction="row" spacing={1} alignItems="center"
+                sx={{ color: colors.ink, textDecoration: "none", border: `1px solid ${colors.rule}`, borderRadius: 1, pl: 0.75, pr: 1.5, py: 0.75, minHeight: 44, "&:hover": { bgcolor: colors.hover } }}>
+                <RacerFace who={p} character={mainCharacter(state.cups, p.id)} size={28} />
+                <Typography sx={{ fontWeight: 600 }}>{p.name}</Typography>
+              </Stack>
+            ))}
+          </Stack>
+        </Box>
+      )}
+
+      {more.length > 0 && (
+        <Box sx={{ mt: 5 }}>
+          <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.25rem", mb: 1 }}>More news</Typography>
+          <StoryList stories={more} />
+        </Box>
+      )}
+    </Container>
+  );
+}
+
+function StoryList({ stories }) {
+  return (
+    <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, borderBottom: `1px solid ${colors.line}` }}>
+      {stories.map((s) => (
+        <Box component="li" key={s.slug} sx={{ borderTop: `1px solid ${colors.line}` }}>
+          <Box component={RouterLink} to={`/news/${s.slug}`}
+            sx={{ display: "grid", gridTemplateColumns: { xs: "96px minmax(0,1fr)", sm: "160px minmax(0,1fr)" }, gap: 2, py: 1.5, color: "inherit", textDecoration: "none", "&:hover .hl": { textDecoration: "underline" } }}>
+            <NewsPicture picture={s.picture} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{s.kicker} · {fmtDate(s.date)}</Typography>
+              <Typography className="hl" component="h3" sx={{ fontWeight: 700, fontSize: "1.125rem", lineHeight: 1.3 }}>{s.headline}</Typography>
+              <Typography sx={{ color: colors.muted, display: { xs: "none", sm: "block" }, mt: 0.25 }}>{s.dek}</Typography>
+            </Box>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+export default function NewsPage() {
+  const { slug } = useParams();
+  if (slug) {
+    const story = storyBySlug(slug);
+    return story ? <Story story={story} /> : <Navigate to="/news" replace />;
+  }
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
+      <PageTitle title="League news" sub="Stories from the post-race interviews." />
+      <StoryList stories={NEWS} />
+    </Container>
+  );
+}

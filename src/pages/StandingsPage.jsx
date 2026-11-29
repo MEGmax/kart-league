@@ -18,6 +18,7 @@ import { colors } from "../theme";
 import Hero from "../components/Hero";
 import RacerFace from "../components/RacerFace";
 import RacerDrawer from "../components/RacerDrawer";
+import NewsSection from "../components/NewsSection";
 import { ProvisionalBadge, RatingDelta, fmtRating } from "../components/RatingBits";
 import { Fact, FactList, Loading, PageTitle, plural } from "../components/PageBits";
 
@@ -248,6 +249,7 @@ export default function StandingsPage() {
             </Box>
           )}
         </Box>
+        <NewsSection />
       </Container>
       <RacerDrawer s={selected && selected.cp ? selected : null} m={m} players={st.players} onClose={() => navigate("/standings")} />
     </>
