@@ -181,7 +181,7 @@ export default function StandingsPage() {
 
   return (
     <>
-      <Hero league={L} plan={m.plan} next={next} />
+      <Hero league={L} plan={m.plan} next={next} racers={everyone.map((s) => s.main?.name).filter(Boolean)} />
       <Container maxWidth="lg">
         {demo && (
           <Alert severity="info" sx={{ mt: 3 }} action={isAdmin ? <Button color="inherit" size="small" href="#/build">Build the first cup</Button> : null}>
