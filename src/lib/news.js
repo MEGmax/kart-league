@@ -54,7 +54,7 @@ export const NEWS = [
     season: 1,
     week: 3,
     kicker: "Week 3 · New racer",
-    headline: "Paige joins the NKL and promises \"math analysis\"",
+    headline: "Paige joins the NKL and promises \"map analysis\"",
     dek: "Back from a hiatus, a tough first night, and a warning for Gerrard and Kieran.",
     byline: "Interviews by Alicia",
     picture: { character: "Mario" },
@@ -63,7 +63,7 @@ export const NEWS = [
       { p: "Paige (unphyt) made an NKL debut in Week 3, driving Mario in all three cups. The scores were 33, 5 and 24. The opening 33 was good for third, ahead of Alicia, but the next two cups were harder against racers with two weeks of league nights already behind them." },
       { quote: "After my hiatus, I expected I'd come back into the light. But today taught me that practice really does make perfect. The nights I missed have clearly given you guys an edge, and I'm not blind to that.", by: "Paige" },
       { p: "Paige has a plan for Week 4." },
-      { quote: "Next week I'll do some studying, I'll do some math analysis, and I'll be back stronger. Gerrard, Kieran: you guys gotta look out.", by: "Paige" },
+      { quote: "Next week I'll do some studying, I'll do some map analysis, and I'll be back stronger. Gerrard, Kieran: you guys gotta look out.", by: "Paige" },
     ],
   },
 ];
