@@ -105,5 +105,7 @@ A row on a phone (375px):
 
 ## Motion
 
-Only the hero kart moves. It parks when `prefers-reduced-motion` is set, as it does now. Hover feedback is
+Only the hero kart and the Home podium move. The kart parks when `prefers-reduced-motion` is set; the
+podium (steps rise 3rd, 2nd, 1st, racers drop onto them, an occasional light sweep across the steps, a slow
+gold glow and glints on the leader) shows its resting state. Hover feedback is
 a background change, not a lift or tilt.
