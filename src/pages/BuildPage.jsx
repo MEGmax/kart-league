@@ -18,6 +18,7 @@ import { useFlash } from "../context/FlashContext";
 import { BUILTIN_CUPS, TRACKS } from "../lib/constants";
 import { formatEventWhen, nextEvent } from "../lib/events";
 import { useTrackVotes } from "../lib/trackVotes";
+import { drawTracks, trackCounts } from "../lib/tracks";
 import Chip from "@mui/material/Chip";
 import { suggestWeek, today, uid } from "../lib/night";
 import { currentSeason } from "../lib/standings";
@@ -31,11 +32,6 @@ import { Loading, PageTitle, SectionTitle } from "../components/PageBits";
 const NITRO = TRACKS.slice(0, 16);
 const RETRO = TRACKS.slice(16);
 
-function pickRandom(pool) {
-  const a = pool.slice(), out = [];
-  while (out.length < 4 && a.length) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]);
-  return out;
-}
 
 export default function BuildPage() {
   const { state, events, loadError, reload } = useLeagueData();
@@ -74,12 +70,21 @@ export default function BuildPage() {
   const weeks = Array.from({ length: Math.max(state.league.seasonWeeks, build.week) }, (_, i) => i + 1);
   // Track coverage this season: tracks no cup has used yet (cups being raced count as used).
   const season = currentSeason(state.league);
-  const usedNow = new Set(state.cups.filter((c) => (c.season || 1) === season).flatMap((c) => c.maps || []));
+  const seasonCups = state.cups.filter((c) => (c.season || 1) === season);
+  const usedNow = new Set(seasonCups.flatMap((c) => c.maps || []));
   const unraced = TRACKS.filter((t) => !usedNow.has(t));
   const dup = build.maps.filter((m, i) => m && build.maps.indexOf(m) !== i);
   // The vote's leaders that haven't been raced yet on this cup's date: the next cup by popular demand.
   const racedToday = new Set(state.cups.filter((c) => c.date === build.date).flatMap((c) => c.maps || []));
   const voted = (votes || []).filter((v) => !racedToday.has(v.track));
+  // The random buttons: skip tonight's tracks and the ones on screen, favour tracks raced less this season.
+  const drawOpts = { today: Array.from(racedToday), current: build.maps, seasonCounts: trackCounts(seasonCups) };
+  function randomFrom(pool) { set({ maps: drawTracks(pool, drawOpts), templateId: "" }); }
+  function randomUnraced() {
+    const fresh = drawTracks(unraced, { ...drawOpts, count: Math.min(4, unraced.length) });
+    const rest = drawTracks(TRACKS.filter((t) => fresh.indexOf(t) < 0), { ...drawOpts, count: 4 - fresh.length });
+    set({ maps: fresh.concat(rest), templateId: "" });
+  }
   function applyVote() {
     const maps = voted.slice(0, 4).map((v) => v.track);
     while (maps.length < 4) maps.push("");
@@ -184,11 +189,11 @@ export default function BuildPage() {
 
         <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
           <Typography sx={{ fontWeight: 600, color: colors.muted, mr: 1 }}>Random</Typography>
-          <Button size="small" variant="outlined" onClick={() => set({ maps: pickRandom(TRACKS), templateId: "" })}>Any 4 tracks</Button>
-          <Button size="small" variant="outlined" onClick={() => set({ maps: pickRandom(NITRO), templateId: "" })}>Nitro only</Button>
-          <Button size="small" variant="outlined" onClick={() => set({ maps: pickRandom(RETRO), templateId: "" })}>Retro only</Button>
+          <Button size="small" variant="outlined" onClick={() => randomFrom(TRACKS)}>Any 4 tracks</Button>
+          <Button size="small" variant="outlined" onClick={() => randomFrom(NITRO)}>Nitro only</Button>
+          <Button size="small" variant="outlined" onClick={() => randomFrom(RETRO)}>Retro only</Button>
           {unraced.length > 0 && (
-            <Button size="small" variant="outlined" onClick={() => set({ maps: pickRandom(unraced).concat(pickRandom(TRACKS.filter((t) => unraced.indexOf(t) < 0))).slice(0, 4), templateId: "" })}>Not raced yet</Button>
+            <Button size="small" variant="outlined" onClick={randomUnraced}>Not raced yet</Button>
           )}
         </Stack>
         {unraced.length > 0 && (

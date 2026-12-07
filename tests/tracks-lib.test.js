@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bestTracks, trackCup, trackKind, mapTally } from "../src/lib/tracks.js";
+import { bestTracks, trackCup, trackKind, mapTally, drawTracks, trackCounts, randomInt } from "../src/lib/tracks.js";
+import { TRACKS } from "../src/lib/constants.js";
 
 const cup = (maps) => ({ maps });
 
@@ -44,5 +45,48 @@ describe("tracks", () => {
   it("maps the vote tally", () => {
     expect(mapTally([{ track: "A", votes: "2", voters: [{ name: "Ben" }], mine: true }]))
       .toEqual([{ track: "A", votes: 2, voters: [{ name: "Ben" }], mine: true }]);
+  });
+
+  it("draws 4 different tracks, skipping tonight's and the ones on screen", () => {
+    const today = TRACKS.slice(0, 8), current = TRACKS.slice(8, 12);
+    for (let i = 0; i < 200; i++) {
+      const out = drawTracks(TRACKS, { today, current });
+      expect(out).toHaveLength(4);
+      expect(new Set(out).size).toBe(4);
+      out.forEach((t) => { expect(today).not.toContain(t); expect(current).not.toContain(t); });
+    }
+  });
+
+  it("falls back when the pool is too small to skip everything", () => {
+    const pool = ["A", "B", "C", "D", "E"];
+    const some = drawTracks(pool, { current: ["A", "B"] });
+    expect(new Set(some).size).toBe(4);
+    const out = drawTracks(pool, { today: ["A"], current: ["B", "C"] });
+    expect(out).toHaveLength(4);
+    expect(out).not.toContain("A");
+    expect(drawTracks(["A", "B"], {})).toHaveLength(2);
+  });
+
+  it("is uniform with no history and favours tracks raced less this season", () => {
+    const n = 6000, hits = {};
+    for (let i = 0; i < n; i++) drawTracks(TRACKS, {}).forEach((t) => { hits[t] = (hits[t] || 0) + 1; });
+    const expected = (n * 4) / TRACKS.length;
+    TRACKS.forEach((t) => expect(Math.abs(hits[t] - expected) / expected).toBeLessThan(0.15));
+
+    const seasonCounts = Object.fromEntries(TRACKS.slice(0, 16).map((t) => [t, 3]));
+    let fresh = 0;
+    for (let i = 0; i < 1500; i++) fresh += drawTracks(TRACKS, { seasonCounts }).filter((t) => TRACKS.indexOf(t) >= 16).length;
+    expect(fresh / (1500 * 4)).toBeGreaterThan(0.75);
+  });
+
+  it("puts the first pick in every slot equally often", () => {
+    const first = {};
+    for (let i = 0; i < 8000; i++) { const out = drawTracks(["A", "B", "C", "D"], {}); first[out[0]] = (first[out[0]] || 0) + 1; }
+    ["A", "B", "C", "D"].forEach((t) => expect(Math.abs(first[t] - 2000) / 2000).toBeLessThan(0.1));
+  });
+
+  it("counts tracks raced and draws unbiased integers", () => {
+    expect(trackCounts([{ maps: ["A", "B"] }, { maps: ["A", ""] }, {}])).toEqual({ A: 2, B: 1 });
+    for (let i = 0; i < 500; i++) { const x = randomInt(7); expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(7); }
   });
 });

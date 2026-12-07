@@ -93,3 +93,54 @@ export function leagueTracks(m) {
   const raced = new Set(tracks.map((x) => x.track));
   return { tracks, coverage: { raced: TRACKS.filter((x) => raced.has(x)).length, total: TRACKS.length, unraced: TRACKS.filter((x) => !raced.has(x)) } };
 }
+
+// A whole number in [0, n) from the browser's crypto RNG (rejection sampling, so no modulo bias);
+// falls back to Math.random where crypto isn't available.
+export function randomInt(n) {
+  const c = typeof globalThis !== "undefined" ? globalThis.crypto : null;
+  if (!c || !c.getRandomValues) return Math.floor(Math.random() * n);
+  const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / n) * n;
+  do c.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+// A random number in (0, 1] for the weighted draw.
+function randomUnit(rng) {
+  return rng ? Math.max(rng(), Number.EPSILON) : (randomInt(0x100000000 - 1) + 1) / 0x100000000;
+}
+
+// Draws `count` different tracks from `pool` for the cup builder's random buttons. A memoryless draw
+// keeps handing back tracks raced an hour ago, so this one:
+//   - leaves out tracks already raced on this cup's date (`today`) and the ones on screen now
+//     (`current`, so pressing again gives 4 new tracks), as long as the pool still has enough;
+//   - makes tracks raced more often this season (`seasonCounts`, track → times) less likely:
+//     weight 1 / (1 + times), so a track not raced yet is 3× as likely as one raced twice;
+//   - draws without replacement (Efraimidis–Spirakis keys) and returns them in a shuffled order.
+// `rng` (() => [0, 1)) is for tests; the site uses crypto.getRandomValues.
+export function drawTracks(pool, { count = 4, today = [], current = [], seasonCounts = {}, rng } = {}) {
+  const uniq = Array.from(new Set((pool || []).filter(Boolean)));
+  const tonight = new Set(today), shown = new Set(current);
+  const tiers = [
+    uniq.filter((t) => !tonight.has(t) && !shown.has(t)),
+    uniq.filter((t) => !tonight.has(t)),
+    uniq,
+  ];
+  const from = tiers.find((t) => t.length >= count) || uniq;
+  const out = from
+    .map((t) => ({ t, key: Math.log(randomUnit(rng)) * (1 + (seasonCounts[t] || 0)) }))
+    .sort((a, b) => b.key - a.key)
+    .slice(0, count)
+    .map((x) => x.t);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = rng ? Math.floor(rng() * (i + 1)) : randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+// How many times each track has been raced in these cups (track → times), for drawTracks.
+export function trackCounts(cups) {
+  const n = {};
+  (cups || []).forEach((c) => (c.maps || []).forEach((t) => { if (t) n[t] = (n[t] || 0) + 1; }));
+  return n;
+}
