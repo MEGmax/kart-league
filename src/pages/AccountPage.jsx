@@ -34,6 +34,8 @@ import { plural } from "../components/PageBits";
 import CharacterFace from "../components/CharacterFace";
 import ProfileAvatar from "../components/ProfileAvatar";
 import UnclaimedResults from "../components/UnclaimedResults";
+import NewsUpdate from "../components/NewsUpdate";
+import { badgeText, useNewsUpdate } from "../lib/newsUpdate";
 import { useUnclaimed } from "../lib/unclaimed";
 import { removeAllAvatars } from "../lib/avatars";
 import AvatarEditor from "../components/AvatarEditor";
@@ -224,7 +226,7 @@ function Stat({ label, value, sub }) {
 }
 
 // The player card: character art, name and (once linked to a player) the season in numbers.
-function ProfileHero({ profile, player, stats, need, slug, provisionalCups, onEdit, onPicture, waiting }) {
+function ProfileHero({ profile, player, stats, need, slug, provisionalCups, onEdit, onPicture, waiting, unreadNews = 0 }) {
   const character = profile.favoriteCharacter || (stats && stats.main && stats.main.name) || "";
   const art = charSrc(character, true);
   const chip = { borderColor: colors.rule };
@@ -247,8 +249,8 @@ function ProfileHero({ profile, player, stats, need, slug, provisionalCups, onEd
               "&:hover .cam": { bgcolor: colors.ink, color: colors.bg },
             }}
           >
-            <ProfileAvatar name={profile.displayName} src={profile.avatarUrl} size={72} badge={waiting}
-              badgeLabel={waiting ? `${plural(waiting, "unclaimed result")} might be yours` : undefined} />
+            <ProfileAvatar name={profile.displayName} src={profile.avatarUrl} size={72} badge={waiting + unreadNews}
+              badgeLabel={badgeText(waiting, unreadNews)} />
             <Box className="cam" aria-hidden sx={{
               position: "absolute", right: -2, bottom: -2, width: 28, height: 28, borderRadius: "50%", display: "grid", placeItems: "center",
               bgcolor: colors.raised, color: colors.ink, border: `2px solid ${colors.bg}`,
@@ -613,6 +615,7 @@ function SignedInView() {
   const m = useMemo(() => (state && state.cups.length ? compute(state) : null), [state]);
   const mAll = useMemo(() => (state && state.cups.length ? compute(state, { season: "all" }) : null), [state]);
   const { waiting } = useUnclaimed();
+  const news = useNewsUpdate(state && user ? state.players.find((p) => (p.userId || p.user_id) === user.id) || null : null);
   const [editing, setEditing] = useState(false);
   const [picture, setPicture] = useState(false);
   const [changingPw, setChangingPw] = useState(false);
@@ -652,8 +655,9 @@ function SignedInView() {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 1, sm: 2 } }}>
       {savedFlash && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSavedFlash("")}>{savedFlash}</Alert>}
-      <ProfileHero profile={profile} player={player} stats={stats} need={m ? m.minCups : 0} slug={slug} provisionalCups={m && m.rated ? m.rated.cfg.provisional : 5} onEdit={() => setEditing(true)} onPicture={() => setPicture(true)} waiting={waiting} />
+      <ProfileHero profile={profile} player={player} stats={stats} need={m ? m.minCups : 0} slug={slug} provisionalCups={m && m.rated ? m.rated.cfg.provisional : 5} onEdit={() => setEditing(true)} onPicture={() => setPicture(true)} waiting={waiting} unreadNews={news.count} />
       <AvatarEditor open={picture} onClose={() => setPicture(false)} />
+      <NewsUpdate update={news} />
       <UnclaimedResults />
       {editing && <ProfileEditor open profile={profile} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); setSavedFlash("Profile saved"); }} />}
 

@@ -31,6 +31,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { liveCups } from "../lib/standings";
 import { useUnclaimed } from "../lib/unclaimed";
+import { badgeText, useNewsUpdate } from "../lib/newsUpdate";
 import ProfileAvatar from "./ProfileAvatar";
 import { LOGO_SRC } from "../lib/constants";
 import { usePageTitle } from "../lib/pageMeta";
@@ -64,6 +65,9 @@ export default function Layout() {
   const live = state ? liveCups(state).length : 0;
   // Results nobody has claimed that might be yours: the badge on your profile picture.
   const { waiting } = useUnclaimed();
+  // …and new League news stories you haven't opened (src/lib/newsUpdate.js).
+  const { count: unreadNews } = useNewsUpdate(null);
+  const toCheck = waiting + unreadNews;
   const section = sectionOf(location.pathname);
   const tabs = isAdmin ? TABS.concat({ value: "/admin", label: "Admin", icon: <AdminPanelSettingsOutlinedIcon /> }) : TABS;
   // Pages that aren't tabs (Account, Add, Build…) select no tab at all.
@@ -141,11 +145,11 @@ export default function Layout() {
               <Button
                 color="inherit"
                 onClick={() => navigate("/account")}
-                aria-label={`Your account (${myName})${waiting ? `, ${waiting} unclaimed result${waiting === 1 ? "" : "s"} might be yours` : ""}`}
+                aria-label={`Your account (${myName})${toCheck ? `, ${badgeText(waiting, unreadNews)}` : ""}`}
                 aria-current={location.pathname === "/account" ? "page" : undefined}
                 sx={{ minWidth: 0, minHeight: 48, px: { xs: 0.5, sm: 1 }, gap: 1, borderRadius: 99, maxWidth: { xs: 64, sm: 240 } }}
               >
-                <ProfileAvatar name={myName} src={profile && profile.avatarUrl} size={36} badge={waiting} />
+                <ProfileAvatar name={myName} src={profile && profile.avatarUrl} size={36} badge={toCheck} />
                 <Box component="span" sx={{ display: { xs: "none", sm: "block" }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>{myName}</Box>
               </Button>
             ) : ready ? (
@@ -218,7 +222,7 @@ export default function Layout() {
           </MenuItem>
         )}
         <MenuItem selected={section === "/account"} onClick={() => { setMoreAt(null); navigate("/account"); }}>
-          <ListItemIcon><PersonOutlineIcon /></ListItemIcon>{user ? "Your account" : "Sign in"}{waiting ? ` (${waiting} to check)` : ""}
+          <ListItemIcon><PersonOutlineIcon /></ListItemIcon>{user ? "Your account" : "Sign in"}{user && toCheck ? ` (${toCheck} new)` : ""}
         </MenuItem>
       </Menu>
     </Box>

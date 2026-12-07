@@ -1,4 +1,5 @@
 // #/news lists every story; #/news/:slug is one story, with links to the season of each racer in it.
+import { useEffect } from "react";
 import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
@@ -13,6 +14,7 @@ import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
 import RacerFace from "../components/RacerFace";
 import { PageTitle } from "../components/PageBits";
+import { useNewsUpdate } from "../lib/newsUpdate";
 
 // The character a racer has raced most, for their face when they have no picture.
 function mainCharacter(cups, id) {
@@ -26,6 +28,9 @@ function Story({ story }) {
   const players = state ? state.players : [];
   const racers = story.racers.map((n) => players.find((p) => p.name === n)).filter(Boolean);
   const more = NEWS.filter((s) => s.slug !== story.slug).slice(0, 3);
+  // Opening a story ticks it off the news update on your profile.
+  const { read } = useNewsUpdate(null);
+  useEffect(() => { read(story.slug); }, [read, story.slug]);
   return (
     <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
       <Link component={RouterLink} to="/news" sx={{ color: colors.link }}>League news</Link>
