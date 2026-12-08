@@ -281,7 +281,7 @@ function checkSettings(cur) {
     cupsPerWeek: Number(cur.cupsPerWeek), playoffSpots: Number(cur.playoffSpots), minParticipation: Number(cur.minParticipation),
     defaultMax: Number(cur.defaultMax), reminderHour: Number(cur.reminderHour), timezone: cur.timezone,
     currentSeason: Number(cur.currentSeason), rankBy: cur.rankBy === "rating" ? "rating" : "pct",
-    ratingStart: Number(cur.ratingStart), ratingK: Number(cur.ratingK), ratingKProvisional: Number(cur.ratingKProvisional),
+    ratingStart: Number(cur.ratingStart), ratingFloor: Number(cur.ratingFloor), ratingK: Number(cur.ratingK), ratingKProvisional: Number(cur.ratingKProvisional),
     provisionalCups: Number(cur.provisionalCups), marginCap: Number(cur.marginCap), carryOver: Number(cur.carryOver),
     playoffCupsPerRound: Number(cur.playoffCupsPerRound), playInRacers: Number(cur.playInRacers),
   };
@@ -297,6 +297,7 @@ function checkSettings(cur) {
   else if (!whole(n.reminderHour, 0, 23)) err = "Reminder hour must be from 0 to 23.";
   else if (!whole(n.currentSeason, 1, 99)) err = "The current season must be a whole number from 1 to 99.";
   else if (!whole(n.ratingStart, 0, 5000)) err = "Starting rating must be a whole number from 0 to 5000.";
+  else if (!whole(n.ratingFloor, 0, n.ratingStart)) err = "The rating floor must be a whole number from 0 up to the starting rating.";
   else if (!(n.ratingK > 0 && n.ratingK <= 200) || !(n.ratingKProvisional > 0 && n.ratingKProvisional <= 200)) err = "K values must be above 0 and at most 200.";
   else if (!whole(n.provisionalCups, 0, 50)) err = "Provisional cups must be a whole number from 0 to 50.";
   else if (!(n.marginCap >= 1 && n.marginCap <= 1000)) err = "The margin cap must be at least 1 point.";
@@ -388,6 +389,7 @@ function SettingsEditor({ league }) {
           <MenuItem value="rating">Skill rating</MenuItem>
         </TextField>
         {num("Starting rating", "ratingStart")}
+        {num("Rating floor", "ratingFloor")}
         {num("Provisional cups (and minimum to rank)", "provisionalCups")}
         {num("K (cup weight)", "ratingK")}
         {num("Provisional K", "ratingKProvisional")}

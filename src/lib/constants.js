@@ -64,7 +64,7 @@ export const BUILTIN_CUPS = ["Mushroom Cup", "Flower Cup", "Star Cup", "Special 
 export const DEFAULT_LEAGUE = {
   name: "Night Kart League", season: "Season 1", seasonWeeks: 5, cupsPerWeek: 4,
   playoffSpots: 4, playInRacers: 4, minParticipation: 40, defaultMax: 60,
-  currentSeason: 1, rankBy: "rating", ratingStart: 1500, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5,
+  currentSeason: 1, rankBy: "rating", ratingStart: 400, ratingFloor: 100, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5,
   marginCap: 30, carryOver: 0.5, playoffCupsPerRound: 2,
 };
 

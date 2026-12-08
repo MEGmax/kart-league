@@ -8,17 +8,19 @@
 //   E = 1 / (1 + 10^((R_them − R_you) / 400))        ΔR = K / (n − 1) · Σ (S − E)
 // Everyone in a cup is rated against the ratings from before that cup. K is the provisional K for a
 // player's first `provisionalCups` cups of the season. Cups in weeks after the regular season (playoffs)
-// don't move ratings.
+// don't move ratings. As on chess sites, new players start at 400 and nobody drops below a floor of 100.
+// (Elo only cares about rating gaps, so the start just sets where the scale sits: a rating of 400 means
+// "average newcomer".)
 
 export const RATING_DEFAULTS = {
-  ratingStart: 1500, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5, marginCap: 30, carryOver: 0.5,
+  ratingStart: 400, ratingFloor: 100, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5, marginCap: 30, carryOver: 0.5,
 };
 
 export function ratingSettings(league) {
   const L = league || {};
   const num = (k) => (Number.isFinite(Number(L[k])) && L[k] !== "" && L[k] != null ? Number(L[k]) : RATING_DEFAULTS[k]);
   return {
-    start: num("ratingStart"), K: num("ratingK"), Kp: num("ratingKProvisional"),
+    start: num("ratingStart"), floor: Math.max(0, num("ratingFloor")), K: num("ratingK"), Kp: num("ratingKProvisional"),
     provisional: Math.max(0, Math.round(num("provisionalCups"))), cap: Math.max(1, num("marginCap")),
     carry: Math.min(1, Math.max(0, num("carryOver"))), weeks: Number(L.seasonWeeks) || Infinity,
   };
@@ -38,7 +40,7 @@ export function expected(rYou, rThem) {
 
 // Where a returning player starts a season: `carry` of the way from the start rating to last season's.
 export function carryOver(prior, cfg) {
-  return cfg.start + cfg.carry * (prior - cfg.start);
+  return Math.max(cfg.floor || 0, cfg.start + cfg.carry * (prior - cfg.start));
 }
 
 // cups: finished cups of one season, in compute()'s order ({ id, date, week, results: [{ p, pts }] }).
@@ -80,7 +82,8 @@ export function rateSeason(cups, players, league, priorRatings = {}, opts = {}) 
         sum += matchScore(a.pts, b.pts, cfg.cap, opts) - expected(before[a.p], before[b.p]);
       });
       const K = s.cp < cfg.provisional ? cfg.Kp : cfg.K;
-      delta[a.p] = (K / (field.length - 1)) * sum;
+      // The floor: a rating stops at it, so the change is only what's left above it.
+      delta[a.p] = Math.max(cfg.floor, before[a.p] + (K / (field.length - 1)) * sum) - before[a.p];
     });
     field.forEach((r) => {
       const s = byId.get(r.p);

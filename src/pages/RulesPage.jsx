@@ -54,7 +54,7 @@ function ratingRules(L, plan, season) {
     ["Race scoring", `Every race is scored with the game's 12-racer points table, so the most anyone can score in a cup is ${L.defaultMax} points.`, true],
     ["Entering results and the photo check", "Enter race by race on the Join tab, or record the night afterwards from the results-screen photos. When a cup ends, someone photographs the final results screen before anyone presses a button; that photo is the check. Only finished cups count."],
     ["Ranking stat: skill rating", <>Your rank is your rating, an Elo-style score. After every cup, each pair of league players in it is scored as a mini-match, and your rating goes up or down depending on who you beat, by how much, and how strong they were. See <RatingLink />.</>, null, "Changed"],
-    ["Starting ratings", `Returning players start the season ${Math.round(cfg.carry * 100)}% of the way from ${cfg.start} to their final rating from last season. New players start at ${cfg.start}.`, null, "New"],
+    ["Starting ratings", `Returning players start the season ${Math.round(cfg.carry * 100)}% of the way from ${cfg.start} to their final rating from last season. New players start at ${cfg.start}, as new players do on chess sites, and no rating drops below ${cfg.floor}.`, null, "New"],
     ["Provisional ratings", `Your first ${cfg.provisional} cups of the season are provisional: your rating moves ${Math.round((cfg.Kp / cfg.K - 1) * 100)}% faster and shows a “P” badge.`, null, "New"],
     ["Qualifying", `To be ranked you need at least ${cfg.provisional} cups and ${L.minParticipation}% of the cups held so far, rounded up. By the season's end that is ${finalMark} of ${total}.`, null, "Changed"],
     ["Cup wins and podiums", "Finishing order counts human players only. The most points in a cup wins it; 2nd and 3rd complete the podium. Players tied on points share the place."],
@@ -89,7 +89,8 @@ function HowRatingWorks({ L }) {
   const exE = expected(ex.you, ex.them);
   const exD = (cfg.K / (ex.players - 1)) * (exS - exE);
   const rows = [
-    ["Starting rating", cfg.start, "New players start level"],
+    ["Starting rating", cfg.start, "New players start level, as on chess sites"],
+    ["Rating floor", cfg.floor, "Nobody's rating goes below this"],
     ["K (cup weight)", cfg.K, "The most a rating can move in one cup"],
     ["Provisional K", `${cfg.Kp} for the first ${cfg.provisional} cups`, "New players find their level faster"],
     ["Margin cap", `${cfg.cap} points`, `Winning a cup by ${cfg.cap}+ counts as a full win`],
