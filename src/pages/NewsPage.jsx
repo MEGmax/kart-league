@@ -17,6 +17,7 @@ import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
 import RacerFace from "../components/RacerFace";
 import QuoteAudio from "../components/QuoteAudio";
+import NewsComments from "../components/NewsComments";
 import { PageTitle } from "../components/PageBits";
 import { useNewsUpdate } from "../lib/newsUpdate";
 
@@ -75,6 +76,8 @@ function Story({ story }) {
           </Stack>
         </Box>
       )}
+
+      <NewsComments story={story.slug} characterOf={(id) => mainCharacter(state ? state.cups : [], id)} />
 
       {more.length > 0 && (
         <Box sx={{ mt: 5 }}>

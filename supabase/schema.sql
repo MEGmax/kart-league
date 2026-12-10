@@ -1100,12 +1100,66 @@ create policy "avatars: own folder" on storage.objects for all to authenticated
   using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text)
   with check (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
 
+-- ============ v14: comments on League news ============
+-- Members comment on a League news story (stories live in the site's code, so `story` is the story's slug).
+-- Signed-in members read; you post as yourself and delete your own; admins delete any. All through the
+-- functions below; the table is readable (for live updates) but never written directly.
+create table if not exists public.news_comments (
+  id uuid primary key default gen_random_uuid(),
+  story text not null check (char_length(story) between 1 and 120),
+  user_id uuid not null references auth.users on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists news_comments_story on public.news_comments (story, created_at);
+alter table public.news_comments enable row level security;
+drop policy if exists "members read" on public.news_comments;
+create policy "members read" on public.news_comments for select to authenticated using (true);
+revoke insert, update, delete on public.news_comments from anon, authenticated;
+
+-- A story's comments, oldest first, with each commenter's name, colour, picture and player.
+create or replace function public.story_comments(p_story text)
+returns table (id uuid, body text, created_at timestamptz, user_id uuid, display_name text, color text,
+               avatar_path text, player_id text, mine boolean)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.body, c.created_at, c.user_id, p.display_name, p.color, p.avatar_path,
+         (select pl.id from players pl where pl.user_id = c.user_id limit 1), c.user_id = auth.uid()
+  from news_comments c join profiles p on p.id = c.user_id
+  where auth.uid() is not null and c.story = p_story
+  order by c.created_at, c.id;
+$$;
+
+-- Post a comment on a story (blank lines at the ends trimmed). A comment is at most 1000 characters.
+create or replace function public.post_comment(p_story text, p_body text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare b text := btrim(coalesce(p_body, ''), E' \t\r\n'); s text := btrim(coalesce(p_story, '')); new_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Sign in to comment.'; end if;
+  if s = '' or char_length(s) > 120 then raise exception 'That story doesn''t exist.'; end if;
+  if b = '' then raise exception 'Write something first.'; end if;
+  if char_length(b) > 1000 then raise exception 'Comments are at most 1000 characters.'; end if;
+  insert into news_comments (story, user_id, body) values (s, auth.uid(), b) returning id into new_id;
+  return new_id;
+end $$;
+
+-- Delete a comment: your own, or anyone's if you're an admin.
+create or replace function public.delete_comment(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  delete from news_comments where id = p_id and (user_id = auth.uid() or is_admin());
+  if not found then raise exception 'You can only delete your own comments.'; end if;
+end $$;
+
+revoke execute on function public.story_comments, public.post_comment, public.delete_comment from public, anon;
+grant execute on function public.story_comments, public.post_comment, public.delete_comment to authenticated;
+
 -- ============ what signed-out visitors can see ============
 -- Exactly what the public pages show: no account ids, no emails, no RSVPs, no photos, and never a write.
 -- Signed-in members keep full read access to these tables (RLS still applies).
 revoke insert, update, delete, truncate on all tables in schema public from anon;
 revoke select on public.players, public.cups, public.race_results, public.cup_templates, public.events,
-  public.event_commitments, public.event_track_votes, public.photos from anon;
+  public.event_commitments, public.event_track_votes, public.photos, public.news_comments from anon;
 grant select (id, name, color, aliases, registered_at) on public.players to anon;
 grant select (id, cup, date, week, max, results, notes, has_photo, added_at, status, maps, template_id, photo_path, season) on public.cups to anon;
 grant select (cup_id, race, player_id, position, points, character, entered_at) on public.race_results to anon;
@@ -1117,7 +1171,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['league', 'players', 'cups', 'submissions', 'profiles', 'claims', 'race_results', 'cup_templates',
-                           'events', 'event_commitments', 'event_track_votes'] loop
+                           'events', 'event_commitments', 'event_track_votes', 'news_comments'] loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null;
