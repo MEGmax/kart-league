@@ -1,11 +1,14 @@
-// #/news lists every story; #/news/:slug is one story, with links to the season of each racer in it.
+// #/news lists every story, filtered by week (?week=5, plus ?season=N once stories span seasons);
+// #/news/:slug is one story, with links to the season of each racer in it.
 import { useEffect } from "react";
-import { Link as RouterLink, Navigate, useParams } from "react-router-dom";
+import { Link as RouterLink, Navigate, useParams, useSearchParams } from "react-router-dom";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { NEWS, storyBySlug } from "../lib/news";
 import { fmtDate } from "../lib/constants";
 import { playerSlug } from "../lib/standings";
@@ -13,6 +16,7 @@ import { useLeagueData } from "../context/LeagueDataContext";
 import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
 import RacerFace from "../components/RacerFace";
+import QuoteAudio from "../components/QuoteAudio";
 import { PageTitle } from "../components/PageBits";
 import { useNewsUpdate } from "../lib/newsUpdate";
 
@@ -39,7 +43,9 @@ function Story({ story }) {
         <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", md: "2.25rem" }, lineHeight: 1.15, mt: 0.5 }}>{story.headline}</Typography>
         <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
         <Typography sx={{ color: colors.muted, fontSize: "0.9375rem", mt: 1.5 }}>
-          {story.byline} · Season {story.season}, Week {story.week} · {fmtDate(story.date)}
+          {story.byline} · Season {story.season},{" "}
+          <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>Week {story.week}</Link>
+          {" "}· {fmtDate(story.date)}
         </Typography>
         <NewsPicture picture={story.picture} sx={{ mt: 2.5 }} />
         <Box sx={{ mt: 3, maxWidth: 680, fontSize: "1.0625rem", lineHeight: 1.6 }}>
@@ -47,6 +53,7 @@ function Story({ story }) {
             <Box component="blockquote" key={i} sx={{ m: 0, my: 3, pl: 2, borderLeft: `3px solid ${colors.gold}` }}>
               <Typography sx={{ fontWeight: 700, fontStyle: "italic", fontSize: "1.25rem", lineHeight: 1.4 }}>“{b.quote}”</Typography>
               <Typography component="cite" sx={{ display: "block", color: colors.muted, fontStyle: "normal", mt: 0.75, fontSize: "0.9375rem" }}>{b.by}</Typography>
+              {b.audio && <QuoteAudio name={b.audio} by={b.by} />}
             </Box>
           ) : (
             <Typography key={i} sx={{ my: 2, fontSize: "inherit", lineHeight: "inherit" }}>{b.p}</Typography>
@@ -99,16 +106,63 @@ function StoryList({ stories }) {
   );
 }
 
+// Every week that has a story, newest first: { key: "season-week", season, week, count }.
+function newsWeeks(stories) {
+  const m = new Map();
+  for (const s of stories) {
+    const key = `${s.season}-${s.week}`;
+    if (!m.has(key)) m.set(key, { key, season: s.season, week: s.week, count: 0 });
+    m.get(key).count += 1;
+  }
+  return [...m.values()].sort((a, b) => b.season - a.season || b.week - a.week);
+}
+
+function NewsList() {
+  const [params, setParams] = useSearchParams();
+  const weeks = newsWeeks(NEWS);
+  const manySeasons = new Set(weeks.map((w) => w.season)).size > 1;
+  const latestSeason = weeks.length ? weeks[0].season : 1;
+  const askedSeason = Number(params.get("season")) || latestSeason;
+  const asked = weeks.find((w) => w.season === askedSeason && String(w.week) === params.get("week"));
+  const value = asked ? asked.key : "all";
+  const stories = asked ? NEWS.filter((s) => s.season === asked.season && s.week === asked.week) : NEWS;
+  const label = (w) => (manySeasons ? `S${w.season} · Week ${w.week}` : `Week ${w.week}`);
+
+  function pick(key) {
+    const next = new URLSearchParams(params);
+    const w = weeks.find((x) => x.key === key);
+    next.delete("week"); next.delete("season");
+    if (w) {
+      next.set("week", String(w.week));
+      if (w.season !== latestSeason) next.set("season", String(w.season));
+    }
+    setParams(next, { replace: true });
+  }
+
+  return (
+    <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
+      <PageTitle title="League news" sub="Stories from the post-race interviews." />
+      {weeks.length > 1 && (
+        <ToggleButtonGroup size="small" exclusive value={value} onChange={(_, v) => v != null && pick(v)} aria-label="Week"
+          sx={{ mb: 2, flexWrap: "wrap" }}>
+          <ToggleButton value="all" sx={{ px: 1.5 }}>All weeks</ToggleButton>
+          {weeks.map((w) => (
+            <ToggleButton key={w.key} value={w.key} sx={{ px: 1.5 }} aria-label={`${label(w)}, ${w.count} ${w.count === 1 ? "story" : "stories"}`}>
+              {label(w)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      )}
+      <StoryList stories={stories} />
+    </Container>
+  );
+}
+
 export default function NewsPage() {
   const { slug } = useParams();
   if (slug) {
     const story = storyBySlug(slug);
     return story ? <Story story={story} /> : <Navigate to="/news" replace />;
   }
-  return (
-    <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
-      <PageTitle title="League news" sub="Stories from the post-race interviews." />
-      <StoryList stories={NEWS} />
-    </Container>
-  );
+  return <NewsList />;
 }

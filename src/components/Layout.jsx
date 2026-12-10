@@ -26,6 +26,7 @@ import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettin
 import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
+import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
 import PullToRefresh from "./PullToRefresh";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
@@ -42,6 +43,7 @@ const TABS = [
   { value: "/schedule", label: "Schedule", icon: <EventOutlinedIcon /> },
   { value: "/join", label: "Join", icon: <SportsScoreOutlinedIcon /> },
   { value: "/stats", label: "Stats", icon: <InsightsOutlinedIcon /> },
+  { value: "/news", label: "News", icon: <NewspaperOutlinedIcon /> },
   { value: "/playoffs", label: "Playoffs", icon: <AccountTreeOutlinedIcon /> },
   { value: "/rules", label: "Rules", icon: <MenuBookOutlinedIcon /> },
 ];
@@ -205,7 +207,7 @@ export default function Layout() {
             <BottomNavigationAction key={t.value} value={t.value} label={t.label} aria-label={tabAria(t)}
               icon={t.value === "/join" && live ? <Badge color="error" variant="dot">{t.icon}</Badge> : t.icon} />
           ))}
-          <BottomNavigationAction value="more" label="More" aria-label="More: playoffs, rules and your account" aria-haspopup="menu"
+          <BottomNavigationAction value="more" label="More" aria-label="More: news, playoffs, rules and your account" aria-haspopup="menu"
             icon={<MoreHorizIcon />} />
         </BottomNavigation>
       </Paper>

@@ -6,7 +6,8 @@
 // A story: slug (its #/news/<slug> link), date (the night it covers), season, week, kicker (a short label
 // above the headline), headline, dek (the one-line summary), byline, picture (a track from TRACKS, or a
 // character), racers (league player names, linked to their season at the end of the story) and body: a list
-// of { p } paragraphs and { quote, by } pull quotes.
+// of { p } paragraphs and { quote, by, audio } pull quotes. `audio` is the quote's clip from the interview
+// recording, in public/assets/news/audio/ (played by QuoteAudio); a quote without one has no play button.
 
 export const NEWS = [
   {
@@ -24,10 +25,10 @@ export const NEWS = [
       { p: "Gerrard (gsote) closed the regular season with the best night the NKL has seen. Driving Luigi, Gerrard won five of Week 5's six cups and 16 of its 24 races, and took 320 of a possible 360 points. Cup 19 was perfect: Grumble Volcano, GCN Peach Beach, Rainbow Road and DS Peach Gardens, all four won, for the league's second 60-point cup. Gerrard has both of them." },
       { p: "Gerrard finishes the regular season top of the standings on a 522 rating, up 39 on the night, with 17 cup wins from 22 cups raced. Kieran is second on 449, and Matthew third on 412." },
       { p: "It nearly went differently. After the first cup, Gerrard got stuck in the bathroom. Asked whether it was sabotage, Gerrard chose words carefully." },
-      { quote: "Some say it was a freak accident. Others say there might be some meddling on the part of the commissioner. I'm not going to make any comment. I'm glad I got out of there, but I think there needs to be some investigation into that door.", by: "Gerrard" },
-      { quote: "I'm not going to confirm or deny anything. I'm just saying it's a little fishy that I'm leading the league in Elo and I get trapped in the bathroom.", by: "Gerrard" },
+      { quote: "Some say it was a freak accident. Others say there might be some meddling on the part of the commissioner. I'm not going to make any comment. I'm glad I got out of there, but I think there needs to be some investigation into that door.", by: "Gerrard", audio: "gerrard-five-of-six-1.m4a" },
+      { quote: "I'm not going to confirm or deny anything. I'm just saying it's a little fishy that I'm leading the league in Elo and I get trapped in the bathroom.", by: "Gerrard", audio: "gerrard-five-of-six-2.m4a" },
       { p: "Then there were the nunchucks. Alicia put it to Gerrard that as soon as the nunchuck was taken away, Gerrard went from first to last. In the last cup of the night, Gerrard was the last of the four league racers in each of the first two races, then won the last two to finish second, three points behind Matthew. Gerrard had a correction, and a message." },
-      { quote: "First of all, I didn't go from first to last. I went from first to second, if you look at the standings. Secondly, I do think nunchucks should be banned. I used the nunchucks today as a way to send a message: that Kieran is a fraud and a bum, and his nunchucks need to be taken away, because he's nothing without them.", by: "Gerrard" },
+      { quote: "First of all, I didn't go from first to last. I went from first to second, if you look at the standings. Secondly, I do think nunchucks should be banned. I used the nunchucks today as a way to send a message: that Kieran is a fraud and a bum, and his nunchucks need to be taken away, because he's nothing without them.", by: "Gerrard", audio: "gerrard-five-of-six-3.m4a" },
       { p: "Kieran didn't race in Week 5, but with 7 of the season's 24 cups, one more than the 6 needed, Kieran makes the standings in second place." },
     ],
   },
@@ -44,18 +45,18 @@ export const NEWS = [
     racers: ["Matty G", "gsote", "Kieran4145"],
     body: [
       { p: "Matthew (Matty G) opened with an announcement, made as the league's commissioner. Gerrard had just called nunchucks performance-enhancing. Matthew agreed." },
-      { quote: "Gerrard basically said that nunchucks increase the performance of each karter. So they will be banned, effective next season. I just want to announce that and confirm his doubts, to make everything clear for everybody.", by: "Matthew" },
+      { quote: "Gerrard basically said that nunchucks increase the performance of each karter. So they will be banned, effective next season. I just want to announce that and confirm his doubts, to make everything clear for everybody.", by: "Matthew", audio: "commissioner-bans-nunchucks-1.m4a" },
       { p: "Then it was back to being treated as a player, and the questions got harder. Matthew had called Luigi Circuit a race of pure skill, then finished it fourth, behind Gerrard, Lucas and Alicia: last of the four league racers." },
-      { quote: "As a player in this league, I enjoy simple tracks, where not a lot of obstacles can block you. What I didn't enjoy was the amount of power-ups that were used on the body of my car. It was something I've never seen before.", by: "Matthew" },
+      { quote: "As a player in this league, I enjoy simple tracks, where not a lot of obstacles can block you. What I didn't enjoy was the amount of power-ups that were used on the body of my car. It was something I've never seen before.", by: "Matthew", audio: "commissioner-bans-nunchucks-2.m4a" },
       { p: "The fix, the commissioner says, is technology." },
-      { quote: "We're going to look into the ratio of everything. We're going to connect the game card to the TV. We're going to have an instant replay, and every time that happens, we're going to make sure there's a fair deduction.", by: "Matthew" },
+      { quote: "We're going to look into the ratio of everything. We're going to connect the game card to the TV. We're going to have an instant replay, and every time that happens, we're going to make sure there's a fair deduction.", by: "Matthew", audio: "commissioner-bans-nunchucks-3.m4a" },
       { p: "Alicia noted that the question about skill had gone unanswered, and passed on what Gerrard said after the race: \"You're not playoff material. You're a first-round exit.\"" },
-      { quote: "I'd like Gerrard to take a look at the standings. He's number one for now, but that's just with the current scoring system. I'm sure when Season 1 comes around we're going to see a different way of scoring, and he should watch his back. I'm not far behind him in second place, and it sounds like he's a little bit scared.", by: "Matthew" },
+      { quote: "I'd like Gerrard to take a look at the standings. He's number one for now, but that's just with the current scoring system. I'm sure when Season 1 comes around we're going to see a different way of scoring, and he should watch his back. I'm not far behind him in second place, and it sounds like he's a little bit scared.", by: "Matthew", audio: "commissioner-bans-nunchucks-4.m4a" },
       { p: "Second place was right on the site that night, but Week 4's last three cups hadn't been entered yet. With them in, Matthew ends the regular season third, on a 412 rating, 110 behind Gerrard and 37 behind Kieran. Matthew did win the night's last cup, 49 to Gerrard's 46. The person who sets the league's scoring system is the commissioner, Matthew." },
       { p: "Next, Blue Shell Gate: the allegation that, when Matthew is in first place, no blue shells come Matthew's way." },
-      { quote: "I think that people are just scared of my place in the standings, and they're just looking for any excuse to invalidate my success. That's okay. They can say what they'd like, but there was nothing wrong with that race, in my opinion.", by: "Matthew" },
+      { quote: "I think that people are just scared of my place in the standings, and they're just looking for any excuse to invalidate my success. That's okay. They can say what they'd like, but there was nothing wrong with that race, in my opinion.", by: "Matthew", audio: "commissioner-bans-nunchucks-5.m4a" },
       { p: "Kieran spent the week calling for Matthew's impeachment as commissioner. Matthew had a reply." },
-      { quote: "Kieran's got his own investigation that he should be looking at. He's only been scoring with things that are going to end up with an asterisk on his record. So it doesn't really matter what he has to say. He should deal with that himself first.", by: "Matthew" },
+      { quote: "Kieran's got his own investigation that he should be looking at. He's only been scoring with things that are going to end up with an asterisk on his record. So it doesn't really matter what he has to say. He should deal with that himself first.", by: "Matthew", audio: "commissioner-bans-nunchucks-6.m4a" },
       { p: "The asterisk, presumably, is the nunchuck. Kieran didn't race in Week 5 and wasn't there to respond." },
     ],
   },
@@ -72,11 +73,11 @@ export const NEWS = [
     racers: ["Grech9", "gsote"],
     body: [
       { p: "Every new NKL racer is offered a practice round. Lucas (Grech9) turned it down: \"I don't need a practice round.\" Lucas's first race in the league, Dry Dry Ruins, ended in 12th place, last of the twelve karts." },
-      { quote: "I just had to give the other guys a chance. Got to let them catch up.", by: "Lucas" },
+      { quote: "I just had to give the other guys a chance. Got to let them catch up.", by: "Lucas", audio: "lucas-no-practice-round-1.m4a" },
       { p: "It got better quickly. Driving Dry Bones, Lucas was third in the very next race and second in the last race of that cup, then won N64 Bowser's Castle to open the second cup and finished that cup second with 45, behind only Gerrard. Two more race wins followed, GCN Waluigi Stadium and Koopa Cape: three on debut, as many as Alicia had on the night and one more than Matthew." },
       { p: "With 206 points from six cups, Lucas raced exactly the six cups needed to qualify, and finishes the regular season fourth in the standings on a 376 rating: just outside the top three that go straight into the playoffs, and top seed in the play-in for the last spot." },
-      { quote: "It was not a wake-up call, because I like to be the underdog in these situations. I know I'm going to be first, and I know I'm going to come home with the Mushroom Cup once this is all said and done.", by: "Lucas" },
-      { quote: "I was afraid of Gerrard at first. But once those nunchucks got taken away, it's all fair game.", by: "Lucas" },
+      { quote: "It was not a wake-up call, because I like to be the underdog in these situations. I know I'm going to be first, and I know I'm going to come home with the Mushroom Cup once this is all said and done.", by: "Lucas", audio: "lucas-no-practice-round-2.m4a" },
+      { quote: "I was afraid of Gerrard at first. But once those nunchucks got taken away, it's all fair game.", by: "Lucas", audio: "lucas-no-practice-round-3.m4a" },
     ],
   },
   // Week 4: cups 2-4 have totals only on the site; their race places come from the night's photos
@@ -95,8 +96,8 @@ export const NEWS = [
     body: [
       { p: "Kieran (Kieran4145) sat out Week 3 and heard about it anyway: Gerrard called Kieran a fraud, and Matthew called Kieran a nunchuck noob. Back for Week 4, Kieran raced three of the night's four cups on Dry Bones and won all three, with 48, 46 and 57: 151 of a possible 180 points, and 9 of 12 races." },
       { p: "Two of the wins came back from a bad race. Kieran was ninth on Rainbow Road to open the night, then won GCN Mario Circuit, Maple Treeway and GCN Peach Beach to take the first cup by three points from Alicia. In the third cup Kieran was 11th in the third race and still won by nine. The 57 came in the last cup of the night, with three race wins, and is Kieran's best cup in the league, two better than the 55 on opening night." },
-      { quote: "I'd be lying if I said the phrase noob and fraud didn't get under my skin a little bit. I'm a human, too. I have feelings. I'm not a CPU character. I'm a real character behind that nunchuck.", by: "Kieran" },
-      { quote: "I had to come and defend my honor, and the honor of the amazing nunchuck. I'm just going to stand by my performance and let the numbers speak for themselves. So next time you think about calling me a nunchuck noob, why don't you look at that 57 points on the board.", by: "Kieran" },
+      { quote: "I'd be lying if I said the phrase noob and fraud didn't get under my skin a little bit. I'm a human, too. I have feelings. I'm not a CPU character. I'm a real character behind that nunchuck.", by: "Kieran", audio: "kieran-answers-the-haters-1.m4a" },
+      { quote: "I had to come and defend my honor, and the honor of the amazing nunchuck. I'm just going to stand by my performance and let the numbers speak for themselves. So next time you think about calling me a nunchuck noob, why don't you look at that 57 points on the board.", by: "Kieran", audio: "kieran-answers-the-haters-2.m4a" },
       { p: "The numbers did move. Kieran gained 34 rating points on the night, the most of anyone, to 449, and goes up to second in the standings, behind Gerrard on 483 and ahead of Matthew on 430." },
       { p: "Also new on Week 4's board: macaroonforu, who raced the league for the first time, on Luigi, in the first and third cups." },
     ],
@@ -115,11 +116,11 @@ export const NEWS = [
     body: [
       { p: "Gerrard (gsote) raced two cups in Week 4 and got the best and the worst of the night. On Mario in the second cup, Gerrard won three of the four races and finished on 57, 18 points clear. Matthew, on Yoshi, had won the third race to get within three points, then came 12th in the last." },
       { p: "In the last cup of the night Gerrard switched to Koopa Troopa and finished fourth of the four league racers, with 31. A week after Gerrard's 60, the league's first perfect cup, Alicia asked about the fall-off. Gerrard didn't accept the word." },
-      { quote: "Listen, I'm not going to make excuses, and I take offense to the fact that you call it a fall-off. First of all, I was using Koopa Troopa, who is not in my main rotation. And I was using the Bullet Bike, which I am not used to. I'm used to the Mach Bike and the Zip Zip, by the way.", by: "Gerrard" },
+      { quote: "Listen, I'm not going to make excuses, and I take offense to the fact that you call it a fall-off. First of all, I was using Koopa Troopa, who is not in my main rotation. And I was using the Bullet Bike, which I am not used to. I'm used to the Mach Bike and the Zip Zip, by the way.", by: "Gerrard", audio: "gerrard-57-then-31-1.m4a" },
       { p: "The room got loud enough that the commissioner, Matthew, stepped in." },
-      { quote: "Guys, let's keep it down and just ask your questions, okay? The NKL is all about respect. As the commissioner here, I'm not pleased with what I'm seeing right now.", by: "Matthew" },
+      { quote: "Guys, let's keep it down and just ask your questions, okay? The NKL is all about respect. As the commissioner here, I'm not pleased with what I'm seeing right now.", by: "Matthew", audio: "gerrard-57-then-31-2.m4a" },
       { p: "Gerrard had one more thing to add before the interview ended." },
-      { quote: "By the way, I got 57 on Mario, too.", by: "Gerrard" },
+      { quote: "By the way, I got 57 on Mario, too.", by: "Gerrard", audio: "gerrard-57-then-31-3.m4a" },
       { p: "The 31 cost Gerrard 6 rating points on the night. Gerrard stays first in the standings on 483, 34 ahead of Kieran." },
     ],
   },
@@ -136,15 +137,15 @@ export const NEWS = [
     racers: ["licia", "Matty G", "JJ Siwa"],
     body: [
       { p: "In the second cup, Alicia (licia) on Baby Peach and Jake (JJ Siwa) on Koopa Troopa both finished on 28 points. Jake was placed third and Alicia fourth, and under the NKL's rotation, where a cup's winner and last place sit out the next cup, Alicia sat out the third cup. Alicia, who asks the questions in these interviews, turned one on the commissioner." },
-      { quote: "I would like to ask about the sexism allegations going on in the league this week. Baby Peach was placed last despite tying with Jake. What kind of message do you want to be spreading to young girls out there who want to be part of the NKL one day?", by: "Alicia" },
+      { quote: "I would like to ask about the sexism allegations going on in the league this week. Baby Peach was placed last despite tying with Jake. What kind of message do you want to be spreading to young girls out there who want to be part of the NKL one day?", by: "Alicia", audio: "baby-peach-tiebreak-1.m4a" },
       { p: "Matthew (Matty G), the league's commissioner, said the order wasn't the league's call." },
-      { quote: "I'm just going to set the record straight on the Baby Peach allegation, coming down to fourth place instead of third. It's an automatic sorting algorithm that they use, by alphabet.", by: "Matthew" },
+      { quote: "I'm just going to set the record straight on the Baby Peach allegation, coming down to fourth place instead of third. It's an automatic sorting algorithm that they use, by alphabet.", by: "Matthew", audio: "baby-peach-tiebreak-2.m4a" },
       { p: "Alphabetically, Baby Peach comes before Koopa Troopa, and Alicia comes before Jake. On the league's own site the cup is a tie: the two share third place on 28. Asked about the \"Baby\", Matthew said that's how Alicia's character is registered in the league's records, and offered Alicia a form to change it. Alicia called it an inappropriate term. Matthew then made an announcement." },
-      { quote: "Nowadays things are not looking bright in this field. It's very heavily male-dominated this week. We're going to look into splitting these up into groups A and B. A Monday night league is in the works right now, and once we figure out the balance better, we can have more fair play.", by: "Matthew" },
+      { quote: "Nowadays things are not looking bright in this field. It's very heavily male-dominated this week. We're going to look into splitting these up into groups A and B. A Monday night league is in the works right now, and once we figure out the balance better, we can have more fair play.", by: "Matthew", audio: "baby-peach-tiebreak-3.m4a" },
       { p: "No date has been given for the Monday night league. Alicia's own night was a good one: second in the first and last cups, with 45 and 47, two race wins including Rainbow Road to open the night, and 10 rating points gained, to 365." },
       { p: "Jake had a question to answer too. In the cup where each racer picked one track, Jake picked Ghost Valley, and Alicia asked whether that was a conflict of interest." },
-      { quote: "No, totally not at all. I don't know if you noticed, but I got first out of all of us on that map. You guys are pretty good, I'll give you that, but I'm rising up slowly. I'm picking out the niche maps because I know you guys don't have those unlocked.", by: "Jake" },
-      { quote: "Y'all can act as nonchalant as you want: \"Oh, this is my first time using nunchucks.\" The numbers speak for themselves. I'm rising. I'm rising.", by: "Jake" },
+      { quote: "No, totally not at all. I don't know if you noticed, but I got first out of all of us on that map. You guys are pretty good, I'll give you that, but I'm rising up slowly. I'm picking out the niche maps because I know you guys don't have those unlocked.", by: "Jake", audio: "baby-peach-tiebreak-4.m4a" },
+      { quote: "Y'all can act as nonchalant as you want: \"Oh, this is my first time using nunchucks.\" The numbers speak for themselves. I'm rising. I'm rising.", by: "Jake", audio: "baby-peach-tiebreak-5.m4a" },
       { p: "The tracks for Week 4's last three cups weren't recorded, so the Ghost Valley result can't be checked on the site. Jake was third in each of the three cups Jake raced, sharing third in one, for 90 points, and dropped 8 rating points to 351." },
     ],
   },
