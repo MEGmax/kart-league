@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
@@ -37,6 +37,7 @@ import CharacterFace from "../components/CharacterFace";
 import PlaceBadge from "../components/PlaceBadge";
 import TrackVote from "../components/TrackVote";
 import TrackImage from "../components/TrackImage";
+import RatingPreview from "../components/RatingPreview";
 
 // One row per racer who has entered anything for this cup, best total first.
 function liveRows(races, cupId) {
@@ -56,25 +57,31 @@ function lastCharFor(races, pid) {
   return rs[0] ? rs[0].character : "";
 }
 
-function RaceCard({ cup, n, forId, forOther, existing, defaultChar }) {
+// draft ({ pos, ch }, or null for the saved values) lives in LiveCup so the rating preview can see every race's
+// pick. After a save it's kept, marked saved, until the reloaded results agree, so nothing flicks back meanwhile.
+function RaceCard({ cup, n, forId, forOther, existing, defaultChar, draft, setDraft, preview }) {
   const flash = useFlash();
   const { reload } = useLeagueData();
-  const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pos = draft ? draft.pos : existing ? existing.position : "";
   const ch = draft ? draft.ch : existing ? existing.character : defaultChar;
   const who = forOther ? forId : null;
 
+  const savedPos = existing ? String(existing.position) : "";
+  useEffect(() => {
+    if (draft && draft.saved && String(draft.pos) === savedPos) setDraft(null);
+  }, [draft, savedPos, setDraft]);
+
   function edit(patch) {
     setDraft({ pos, ch, ...patch });
   }
 
-  async function run(call, msg) {
+  async function run(call, msg, expect) {
     setBusy(true); setError("");
     try {
       await q(call);
-      setDraft(null);
+      setDraft({ ...expect, saved: true });
       flash(msg);
       reload();
     } catch (e) {
@@ -86,11 +93,11 @@ function RaceCard({ cup, n, forId, forOther, existing, defaultChar }) {
 
   function save() {
     if (!pos) { setError(`Pick the finishing position for race ${n} first.`); return; }
-    run(sb.rpc("enter_race", { p_cup: cup.id, p_race: n, p_position: Number(pos), p_character: ch || "", p_player: who }), `Race ${n} saved`);
+    run(sb.rpc("enter_race", { p_cup: cup.id, p_race: n, p_position: Number(pos), p_character: ch || "", p_player: who }), `Race ${n} saved`, { pos, ch });
   }
 
   function clear() {
-    run(sb.rpc("clear_race", { p_cup: cup.id, p_race: n, p_player: who }), `Race ${n} cleared`);
+    run(sb.rpc("clear_race", { p_cup: cup.id, p_race: n, p_player: who }), `Race ${n} cleared`, { pos: "", ch });
   }
 
   return (
@@ -105,6 +112,7 @@ function RaceCard({ cup, n, forId, forOther, existing, defaultChar }) {
           <MenuItem key={i + 1} value={i + 1}>{i + 1}{ord(i + 1)} · {pts} pts</MenuItem>
         ))}
       </TextField>
+      {preview}
       <TextField select size="small" label="Character" value={ch || ""} onChange={(e) => edit({ ch: e.target.value })}>
         <MenuItem value="">—</MenuItem>
         {CHARACTERS.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
@@ -371,6 +379,8 @@ function LiveCup({ cup, state }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [drafts, setDrafts] = useState({}); // `${playerId}|${race}` → RaceCard draft
+  const [activeRace, setActiveRace] = useState(null); // the race whose Finish picker shows the rating preview
 
   const playerById = (id) => state.players.find((p) => p.id === id);
   const mine = user ? state.players.find((p) => p.userId === user.id) : null;
@@ -382,6 +392,20 @@ function LiveCup({ cup, state }) {
   const prevInCup = forId ? rs.filter((r) => r.playerId === forId && r.character).sort((a, b) => b.race - a.race)[0] : null;
   const defaultChar = (prevInCup && prevInCup.character) || lastCharFor(state.races, forId)
     || (!forOther && profile && profile.favoriteCharacter) || "";
+
+  // This racer's place in each race as the Finish pickers show it, unsaved picks included.
+  const existingFor = (n) => (forId ? rs.find((r) => r.playerId === forId && r.race === n) : null);
+  const places = {};
+  [1, 2, 3, 4].forEach((n) => {
+    const d = drafts[`${forId}|${n}`], ex = existingFor(n);
+    places[n] = d ? d.pos : ex ? ex.position : "";
+  });
+  // Until a picker is touched, the preview sits under the first race without a place (or race 4).
+  const previewRace = activeRace || [1, 2, 3, 4].find((n) => places[n] === "") || 4;
+  const draftSetter = (n) => (d) => {
+    setDrafts((all) => ({ ...all, [`${forId}|${n}`]: d }));
+    if (d && !d.saved) setActiveRace(n);
+  };
 
   async function del() {
     setBusy(true); setError("");
@@ -415,7 +439,7 @@ function LiveCup({ cup, state }) {
       )}
 
       {user && isAdmin && (
-        <TextField select size="small" label="Entering results for" value={entryFor} onChange={(e) => setEntryFor(e.target.value)} sx={{ maxWidth: 320 }}>
+        <TextField select size="small" label="Entering results for" value={entryFor} onChange={(e) => { setEntryFor(e.target.value); setActiveRace(null); }} sx={{ maxWidth: 320 }}>
           <MenuItem value="me">Me{mine ? ` (${mine.name})` : ""}</MenuItem>
           {state.players.filter((p) => !mine || p.id !== mine.id).map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
         </TextField>
@@ -430,8 +454,11 @@ function LiveCup({ cup, state }) {
               n={n}
               forId={forId}
               forOther={forOther}
-              existing={forId ? rs.find((r) => r.playerId === forId && r.race === n) : null}
+              existing={existingFor(n)}
               defaultChar={defaultChar}
+              draft={drafts[`${forId}|${n}`] || null}
+              setDraft={draftSetter(n)}
+              preview={n === previewRace && forId ? <RatingPreview state={state} cup={cup} playerId={forId} places={places} /> : null}
             />
           ))}
         </Box>
