@@ -33,6 +33,7 @@ import { useLeagueData } from "../context/LeagueDataContext";
 import { liveCups } from "../lib/standings";
 import { useUnclaimed } from "../lib/unclaimed";
 import { badgeText, useNewsUpdate } from "../lib/newsUpdate";
+import { useCommentActivity } from "../lib/newsComments";
 import ProfileAvatar from "./ProfileAvatar";
 import { LOGO_SRC } from "../lib/constants";
 import { usePageTitle } from "../lib/pageMeta";
@@ -69,7 +70,9 @@ export default function Layout() {
   const { waiting } = useUnclaimed();
   // …and new League news stories you haven't opened (src/lib/newsUpdate.js).
   const { count: unreadNews } = useNewsUpdate(null);
-  const toCheck = waiting + unreadNews;
+  // …and replies and tags on your League news comments.
+  const { count: replies } = useCommentActivity();
+  const toCheck = waiting + unreadNews + replies;
   const section = sectionOf(location.pathname);
   const tabs = isAdmin ? TABS.concat({ value: "/admin", label: "Admin", icon: <AdminPanelSettingsOutlinedIcon /> }) : TABS;
   // Pages that aren't tabs (Account, Add, Build…) select no tab at all.
@@ -147,7 +150,7 @@ export default function Layout() {
               <Button
                 color="inherit"
                 onClick={() => navigate("/account")}
-                aria-label={`Your account (${myName})${toCheck ? `, ${badgeText(waiting, unreadNews)}` : ""}`}
+                aria-label={`Your account (${myName})${toCheck ? `, ${badgeText(waiting, unreadNews, replies)}` : ""}`}
                 aria-current={location.pathname === "/account" ? "page" : undefined}
                 sx={{ minWidth: 0, minHeight: 48, px: { xs: 0.5, sm: 1 }, gap: 1, borderRadius: 99, maxWidth: { xs: 64, sm: 240 } }}
               >

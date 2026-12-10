@@ -793,6 +793,12 @@ language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
   if exists (select 1 from profiles where id = auth.uid() and role = 'owner') then raise exception 'The owner''s account can''t be deleted.'; end if;
+  -- Your comments go with you; one that has replies stays as "deleted" so the replies keep their place.
+  if to_regclass('public.news_comments') is not null then
+    update news_comments c set deleted_at = now(), body = '', mentions = '{}'
+      where c.user_id = auth.uid() and exists (select 1 from news_comments r where r.parent_id = c.id);
+    delete from news_comments where user_id = auth.uid() and deleted_at is null;
+  end if;
   delete from auth.users where id = auth.uid();
 end $$;
 
@@ -1100,66 +1106,169 @@ create policy "avatars: own folder" on storage.objects for all to authenticated
   using (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text)
   with check (bucket_id = 'avatars' and split_part(name, '/', 1) = auth.uid()::text);
 
--- ============ v14: comments on League news ============
+-- ============ v14: comments on League news (v15: replies, likes/dislikes, @tags) ============
 -- Members comment on a League news story (stories live in the site's code, so `story` is the story's slug).
 -- Signed-in members read; you post as yourself and delete your own; admins delete any. All through the
--- functions below; the table is readable (for live updates) but never written directly.
+-- functions below; the tables are readable (for live updates) but never written directly.
+-- Replies are one level deep: parent_id is always a top-level comment. A tag is stored in the body as
+-- @[Name](<user id>) and the tagged accounts in `mentions`. Deleting a comment that has replies keeps it as
+-- "deleted" (body blanked, deleted_at set) so the replies stay; it goes for good with its last reply.
 create table if not exists public.news_comments (
   id uuid primary key default gen_random_uuid(),
   story text not null check (char_length(story) between 1 and 120),
-  user_id uuid not null references auth.users on delete cascade,
-  body text not null check (char_length(body) between 1 and 1000),
+  user_id uuid references auth.users on delete set null,
+  body text not null,
   created_at timestamptz not null default now()
 );
+alter table public.news_comments add column if not exists parent_id uuid references public.news_comments on delete cascade;
+alter table public.news_comments add column if not exists mentions uuid[] not null default '{}';
+alter table public.news_comments add column if not exists deleted_at timestamptz;
+alter table public.news_comments add column if not exists seq bigint generated always as identity; -- posting order
+alter table public.news_comments alter column user_id drop not null;
+alter table public.news_comments drop constraint if exists news_comments_user_id_fkey;
+alter table public.news_comments add constraint news_comments_user_id_fkey foreign key (user_id) references auth.users on delete set null;
+alter table public.news_comments drop constraint if exists news_comments_body_check;
+alter table public.news_comments add constraint news_comments_body_check
+  check (char_length(body) <= 3000 and (deleted_at is not null or char_length(body) >= 1));
 create index if not exists news_comments_story on public.news_comments (story, created_at);
+create index if not exists news_comments_parent on public.news_comments (parent_id);
 alter table public.news_comments enable row level security;
 drop policy if exists "members read" on public.news_comments;
 create policy "members read" on public.news_comments for select to authenticated using (true);
 revoke insert, update, delete on public.news_comments from anon, authenticated;
 
--- A story's comments, oldest first, with each commenter's name, colour, picture and player.
-create or replace function public.story_comments(p_story text)
-returns table (id uuid, body text, created_at timestamptz, user_id uuid, display_name text, color text,
-               avatar_path text, player_id text, mine boolean)
-language sql stable security definer set search_path = public as $$
-  select c.id, c.body, c.created_at, c.user_id, p.display_name, p.color, p.avatar_path,
-         (select pl.id from players pl where pl.user_id = c.user_id limit 1), c.user_id = auth.uid()
-  from news_comments c join profiles p on p.id = c.user_id
-  where auth.uid() is not null and c.story = p_story
-  order by c.created_at, c.id;
+-- One like (1) or dislike (-1) per person per comment.
+create table if not exists public.news_comment_votes (
+  comment_id uuid not null references public.news_comments on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  value smallint not null check (value in (-1, 1)),
+  primary key (comment_id, user_id)
+);
+alter table public.news_comment_votes enable row level security;
+drop policy if exists "members read" on public.news_comment_votes;
+create policy "members read" on public.news_comment_votes for select to authenticated using (true);
+revoke insert, update, delete on public.news_comment_votes from anon, authenticated;
+
+-- A comment's text as people read it: each tag @[Name](id) shown as @Name (internal).
+create or replace function public.comment_text(p_body text) returns text
+language sql immutable set search_path = public as $$
+  select regexp_replace(coalesce(p_body, ''), '@\[([^\]\n]{1,60})\]\([0-9a-f-]{36}\)', '@\1', 'g');
 $$;
 
--- Post a comment on a story (blank lines at the ends trimmed). A comment is at most 1000 characters.
-create or replace function public.post_comment(p_story text, p_body text) returns uuid
+-- A story's comments, oldest first (replies point at their top-level comment), with each commenter's name,
+-- colour, picture and player, the likes and dislikes, and your own vote. A deleted comment comes with no
+-- text or author.
+drop function if exists public.story_comments(text);
+create or replace function public.story_comments(p_story text)
+returns table (id uuid, parent_id uuid, body text, created_at timestamptz, user_id uuid, display_name text,
+               color text, avatar_path text, player_id text, mine boolean, deleted boolean,
+               likes int, dislikes int, my_vote int)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.parent_id,
+         case when c.deleted_at is null then c.body else '' end, c.created_at,
+         case when c.deleted_at is null then c.user_id end,
+         case when c.deleted_at is null then p.display_name end,
+         case when c.deleted_at is null then p.color end,
+         case when c.deleted_at is null then p.avatar_path end,
+         case when c.deleted_at is null then (select pl.id from players pl where pl.user_id = c.user_id limit 1) end,
+         c.deleted_at is null and c.user_id = auth.uid(), c.deleted_at is not null,
+         (select count(*)::int from news_comment_votes v where v.comment_id = c.id and v.value = 1),
+         (select count(*)::int from news_comment_votes v where v.comment_id = c.id and v.value = -1),
+         coalesce((select v.value::int from news_comment_votes v where v.comment_id = c.id and v.user_id = auth.uid()), 0)
+  from news_comments c left join profiles p on p.id = c.user_id
+  where auth.uid() is not null and c.story = p_story
+  order by c.seq;
+$$;
+
+-- Post a comment on a story, or a reply (p_parent: the comment replied to; a reply to a reply joins the same
+-- thread). Tags must name real accounts; at most 1000 characters as read.
+drop function if exists public.post_comment(text, text);
+create or replace function public.post_comment(p_story text, p_body text, p_parent uuid default null) returns uuid
 language plpgsql security definer set search_path = public as $$
-declare b text := btrim(coalesce(p_body, ''), E' \t\r\n'); s text := btrim(coalesce(p_story, '')); new_id uuid;
+declare
+  b text := btrim(coalesce(p_body, ''), E' \t\r\n');
+  s text := btrim(coalesce(p_story, ''));
+  root uuid; par record; tagged uuid[]; new_id uuid;
 begin
   if auth.uid() is null then raise exception 'Sign in to comment.'; end if;
   if s = '' or char_length(s) > 120 then raise exception 'That story doesn''t exist.'; end if;
   if b = '' then raise exception 'Write something first.'; end if;
-  if char_length(b) > 1000 then raise exception 'Comments are at most 1000 characters.'; end if;
-  insert into news_comments (story, user_id, body) values (s, auth.uid(), b) returning id into new_id;
+  if char_length(comment_text(b)) > 1000 or char_length(b) > 3000 then raise exception 'Comments are at most 1000 characters.'; end if;
+  if p_parent is not null then
+    select story, parent_id into par from news_comments where id = p_parent;
+    if not found then raise exception 'That comment has been deleted.'; end if;
+    if par.story <> s then raise exception 'That comment is on a different story.'; end if;
+    root := coalesce(par.parent_id, p_parent);
+  end if;
+  select coalesce(array_agg(distinct pr.id), '{}') into tagged
+  from regexp_matches(b, '@\[[^\]\n]{1,60}\]\(([0-9a-f-]{36})\)', 'g') m
+  join profiles pr on pr.id::text = m[1];
+  insert into news_comments (story, user_id, body, parent_id, mentions) values (s, auth.uid(), b, root, tagged)
+  returning id into new_id;
   return new_id;
 end $$;
 
--- Delete a comment: your own, or anyone's if you're an admin.
+-- Delete a comment: your own, or anyone's if you're an admin. One with replies is kept as "deleted".
 create or replace function public.delete_comment(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare c record;
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select * into c from news_comments where id = p_id and deleted_at is null and (user_id = auth.uid() or is_admin());
+  if not found then raise exception 'You can only delete your own comments.'; end if;
+  if exists (select 1 from news_comments where parent_id = p_id) then
+    update news_comments set deleted_at = now(), body = '', mentions = '{}' where id = p_id;
+    delete from news_comment_votes where comment_id = p_id;
+  else
+    delete from news_comments where id = p_id;
+    -- the last reply under a deleted comment takes it with it
+    delete from news_comments r where r.id = c.parent_id and r.deleted_at is not null
+      and not exists (select 1 from news_comments x where x.parent_id = r.id);
+  end if;
+end $$;
+
+-- Like (1), dislike (-1) or take your vote back (0).
+create or replace function public.vote_comment(p_id uuid, p_value int) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first.'; end if;
-  delete from news_comments where id = p_id and (user_id = auth.uid() or is_admin());
-  if not found then raise exception 'You can only delete your own comments.'; end if;
+  if p_value not in (-1, 0, 1) then raise exception 'A vote is like, dislike or none.'; end if;
+  if not exists (select 1 from news_comments where id = p_id and deleted_at is null) then raise exception 'That comment has been deleted.'; end if;
+  if p_value = 0 then
+    delete from news_comment_votes where comment_id = p_id and user_id = auth.uid();
+  else
+    insert into news_comment_votes (comment_id, user_id, value) values (p_id, auth.uid(), p_value)
+    on conflict (comment_id, user_id) do update set value = excluded.value;
+  end if;
 end $$;
 
-revoke execute on function public.story_comments, public.post_comment, public.delete_comment from public, anon;
-grant execute on function public.story_comments, public.post_comment, public.delete_comment to authenticated;
+-- Your replies and tags from the last 30 days, newest first: comments by others that reply to a comment of
+-- yours or tag you. The profile shows the ones you haven't seen.
+create or replace function public.my_comment_activity()
+returns table (id uuid, story text, body text, created_at timestamptz, display_name text, kind text)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.story, comment_text(c.body), c.created_at, p.display_name,
+         case when auth.uid() = any(c.mentions) then 'tag' else 'reply' end
+  from news_comments c join profiles p on p.id = c.user_id
+  where auth.uid() is not null and c.user_id <> auth.uid() and c.deleted_at is null
+    and c.created_at > now() - interval '30 days'
+    and (auth.uid() = any(c.mentions)
+         or exists (select 1 from news_comments r where r.id = c.parent_id and r.user_id = auth.uid()))
+  order by c.seq desc
+  limit 30;
+$$;
+
+revoke execute on function public.story_comments, public.post_comment, public.delete_comment, public.vote_comment,
+  public.my_comment_activity from public, anon;
+grant execute on function public.story_comments, public.post_comment, public.delete_comment, public.vote_comment,
+  public.my_comment_activity to authenticated;
 
 -- ============ what signed-out visitors can see ============
 -- Exactly what the public pages show: no account ids, no emails, no RSVPs, no photos, and never a write.
 -- Signed-in members keep full read access to these tables (RLS still applies).
 revoke insert, update, delete, truncate on all tables in schema public from anon;
 revoke select on public.players, public.cups, public.race_results, public.cup_templates, public.events,
-  public.event_commitments, public.event_track_votes, public.photos, public.news_comments from anon;
+  public.event_commitments, public.event_track_votes, public.photos, public.news_comments, public.news_comment_votes from anon;
 grant select (id, name, color, aliases, registered_at) on public.players to anon;
 grant select (id, cup, date, week, max, results, notes, has_photo, added_at, status, maps, template_id, photo_path, season) on public.cups to anon;
 grant select (cup_id, race, player_id, position, points, character, entered_at) on public.race_results to anon;
@@ -1171,7 +1280,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['league', 'players', 'cups', 'submissions', 'profiles', 'claims', 'race_results', 'cup_templates',
-                           'events', 'event_commitments', 'event_track_votes', 'news_comments'] loop
+                           'events', 'event_commitments', 'event_track_votes', 'news_comments', 'news_comment_votes'] loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null;

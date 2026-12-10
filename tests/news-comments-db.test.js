@@ -11,7 +11,11 @@ beforeEach(async () => {
   cy = await addUser(db, { email: "cy@test.dev", name: "Cy" });
 });
 
-const post = async (who, story, body) => (await as(db, who, "select public.post_comment($1, $2) as id", [story, body])).rows[0].id;
+const post = async (who, story, body, parent = null) => (await as(db, who, "select public.post_comment($1, $2, $3) as id", [story, body, parent])).rows[0].id;
+const vote = (who, id, v) => as(db, who, "select public.vote_comment($1, $2)", [id, v]);
+const full = async (who, story) => (await as(db, who, "select id, parent_id, body, display_name, deleted, likes, dislikes, my_vote from public.story_comments($1)", [story])).rows;
+const activity = async (who) => (await as(db, who, "select story, body, display_name, kind from public.my_comment_activity()")).rows;
+const tag = (name, id) => `@[${name}](${id})`;
 const del = (who, id) => as(db, who, "select public.delete_comment($1)", [id]);
 const list = async (who, story) => (await as(db, who, "select body, display_name, mine, player_id from public.story_comments($1)", [story])).rows;
 
@@ -52,9 +56,68 @@ describe("news comments", () => {
     expect((await as(db, cy, "select count(*)::int as n from public.news_comments")).rows[0].n).toBe(1);
   });
 
-  it("goes when the account is deleted", async () => {
+  it("goes when the account is deleted, keeping others' replies under a deleted comment", async () => {
     await post(ben, "s", "bye");
+    const root = await post(ben, "s", "thread");
+    await post(cy, "s", "reply", root);
     await as(db, ben, "select public.delete_my_account()");
-    expect(await list(cy, "s")).toEqual([]);
+    const rows = await full(cy, "s");
+    expect(rows.map((r) => [r.body, r.display_name, r.deleted])).toEqual([["", null, true], ["reply", "Cy", false]]);
+  });
+
+  it("threads replies one level deep, and a reply to a reply joins the thread", async () => {
+    const root = await post(ben, "s", "root");
+    const r1 = await post(cy, "s", "reply", root);
+    const r2 = await post(admin, "s", "reply to reply", r1);
+    const rows = await full(ben, "s");
+    expect(rows.map((r) => [r.body, r.parent_id])).toEqual([["root", null], ["reply", root], ["reply to reply", root]]);
+    expect(r2).toBeTruthy();
+    await expect(post(cy, "other", "wrong story", root)).rejects.toThrow(/different story/);
+  });
+
+  it("keeps a deleted comment that has replies, and drops it with its last reply", async () => {
+    const root = await post(ben, "s", "root");
+    const r1 = await post(cy, "s", "reply", root);
+    await vote(cy, root, 1);
+    await del(ben, root);
+    let rows = await full(cy, "s");
+    expect(rows.map((r) => [r.body, r.display_name, r.deleted, r.likes])).toEqual([["", null, true, 0], ["reply", "Cy", false, 0]]);
+    await expect(del(ben, root)).rejects.toThrow(/your own/);
+    await expect(vote(cy, root, 1)).rejects.toThrow(/deleted/);
+    await del(cy, r1);
+    expect(await full(cy, "s")).toEqual([]);
+  });
+
+  it("counts likes and dislikes, one vote each, and takes a vote back", async () => {
+    const id = await post(ben, "s", "hot take");
+    await vote(cy, id, 1);
+    await vote(admin, id, 1);
+    await vote(admin, id, -1); // changing your mind replaces your vote
+    await vote(ben, id, 1);
+    let [row] = await full(cy, "s");
+    expect([row.likes, row.dislikes, row.my_vote]).toEqual([2, 1, 1]);
+    await vote(cy, id, 0);
+    [row] = await full(cy, "s");
+    expect([row.likes, row.dislikes, row.my_vote]).toEqual([1, 1, 0]);
+    await expect(vote(cy, id, 5)).rejects.toThrow(/like, dislike or none/);
+    await expect(as(db, cy, "insert into public.news_comment_votes values ($1, $2, 1)", [id, cy])).rejects.toThrow(/permission denied/);
+  });
+
+  it("stores tags of real accounts, and tells people about tags and replies", async () => {
+    const root = await post(ben, "s", `Nice one ${tag("Cy", cy)} and ${tag("Ghost", "00000000-0000-0000-0000-000000000000")}`);
+    expect((await db.query("select mentions from public.news_comments where id = $1", [root])).rows[0].mentions).toEqual([cy]);
+    await post(cy, "s", "thanks", root);
+    await post(admin, "s", `${tag("Ben", ben)} agreed`, root);
+    expect(await activity(cy)).toEqual([{ story: "s", body: "Nice one @Cy and @Ghost", display_name: "Ben", kind: "tag" }]);
+    expect(await activity(ben)).toEqual([
+      { story: "s", body: "@Ben agreed", display_name: "Ada", kind: "tag" },
+      { story: "s", body: "thanks", display_name: "Cy", kind: "reply" },
+    ]);
+  });
+
+  it("measures the 1000 characters as read, with tags shown as @Name", async () => {
+    const t = tag("Cy", cy);
+    await post(ben, "s", `${t} ${"x".repeat(995)}`);
+    await expect(post(ben, "s", `${t} ${"x".repeat(997)}`)).rejects.toThrow(/at most 1000/);
   });
 });

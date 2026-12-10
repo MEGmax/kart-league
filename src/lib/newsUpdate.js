@@ -25,12 +25,13 @@ export function markRead(read, slugs, news) {
   return [...new Set([...(read || []), ...slugs])].filter((s) => live.has(s));
 }
 
-// What the badge on your picture counts, for screen readers: unclaimed results that might be yours, and new
-// stories.
-export function badgeText(waiting, news) {
+// What the badge on your picture counts, for screen readers: unclaimed results that might be yours, new
+// stories, and new replies and tags on comments.
+export function badgeText(waiting, news, replies = 0) {
   const parts = [];
   if (waiting) parts.push(`${waiting} unclaimed result${waiting === 1 ? "" : "s"} might be yours`);
   if (news) parts.push(`${news} new ${news === 1 ? "story" : "stories"} in League news`);
+  if (replies) parts.push(`${replies} new ${replies === 1 ? "reply or tag" : "replies and tags"} on your comments`);
   return parts.length ? parts.join(", ") : undefined;
 }
 
