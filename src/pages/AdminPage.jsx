@@ -35,6 +35,7 @@ import { colors } from "../theme";
 import CupIcon from "../components/CupIcon";
 import CharacterChip from "../components/CharacterChip";
 import { Loading, PageTitle, SectionTitle, PlayerDot, plural } from "../components/PageBits";
+import NewsletterAdmin from "../components/NewsletterAdmin";
 
 function fmtWhen(ms) {
   if (!ms) return "";
@@ -269,7 +270,7 @@ const TIMEZONES = (() => {
 // The settings form starts from the saved settings with every key filled in, so a save never drops one.
 function settingsDraft(league) {
   return {
-    ...RATING_DEFAULTS, playoffCupsPerRound: 2, rankBy: "pct", ...league,
+    ...RATING_DEFAULTS, playoffCupsPerRound: 1, rankBy: "pct", ...league,
     currentSeason: currentSeason(league), timezone: league.timezone || "America/Toronto", reminderHour: league.reminderHour ?? 9,
   };
 }
@@ -508,6 +509,9 @@ export default function AdminPage() {
 
       <SectionTitle title="Players and accounts" count={plural(state.players.length, "player")} />
       <PlayersEditor key={admin.invites.map((i) => i.playerId + i.email).join() + state.players.length} state={state} m={m} admin={admin} />
+
+      <SectionTitle title="Newsletter" />
+      <NewsletterAdmin leagueName={state.league.name} />
 
       <SectionTitle title="League settings" />
       <SettingsEditor key={JSON.stringify(state.league)} league={state.league} />

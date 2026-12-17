@@ -73,7 +73,7 @@ export const DEFAULT_LEAGUE = {
   name: "National Kart League", season: "Season 1", seasonWeeks: 5, cupsPerWeek: 4,
   playoffSpots: 4, playInRacers: 4, minParticipation: 40, defaultMax: 60,
   currentSeason: 1, rankBy: "rating", ratingStart: 400, ratingFloor: 100, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5,
-  marginCap: 30, carryOver: 0.5, playoffCupsPerRound: 2,
+  marginCap: 30, carryOver: 0.5, playoffCupsPerRound: 1,
 };
 
 export const VIEWS = ["standings", "race", "cups", "stats", "rivals", "records", "unclaimed", "playoffs", "rules", "add", "build", "account", "admin"];

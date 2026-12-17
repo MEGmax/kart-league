@@ -141,7 +141,7 @@ export default function PlayoffsPage() {
             {perRound === 1
               ? "Each matchup is one cup; the higher score advances. A tied cup goes to a single-race runoff on a track an admin picks."
               : `Each round is ${perRound} cups on aggregate points; the higher total advances, and a tie goes to a single-race runoff on a track an admin picks.`}
-            {perRound > 1 && size === 4 && slots.length === 4 && ` All four semifinalists race the same cups together: 1 v 4 and 2 v 3 compare totals, and the two winners race the final.`}
+            {size === 4 && slots.length === 4 && ` All four semifinalists race the same ${perRound === 1 ? "cup" : "cups"} together: 1 v 4 and 2 v 3 compare ${perRound === 1 ? "scores" : "totals"}, and the two winners race the final.`}
             {byRating && " Playoff cups count in stats and records but don't move the locked season rating."}
           </Typography>
         </>
