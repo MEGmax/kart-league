@@ -234,7 +234,7 @@ restore it from the Supabase dashboard.
 | `tests/` | Vitest tests; `scripts/lib/localdb.js` runs the schema in PGlite with stand-ins for Supabase auth |
 | `scripts/` | The backlog reader, GPS stripper and email preview |
 | `tools/characters.py`, `tools/tracks.py` | Rebuild the character portraits and track pictures in `public/assets/` |
-| `public/brand/`, `public/favicon.png` | The NKL logo and icons, resized from `data/nkllogo1.png` |
+| `public/brand/`, `public/favicon.png` | The NKL logos and icons: the tall logo from `data/nkllogo1.png`; the round logo, favicon and home-screen icon from `data/nkl_circular.webp` (`swift tools/brand-icons.swift`) |
 | `data/` | Source images, past nights' photos, interview transcripts, track picture sources. `league.json` is legacy and unused |
 | `.github/workflows/` | `deploy.yml` (build and deploy on push to `main`) and `keepalive.yml` |
 

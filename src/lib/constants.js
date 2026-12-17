@@ -7,6 +7,9 @@ export const UNKNOWN_CUP = "Unknown Cup";
 
 // The NKL logo (public/brand, made from data/nkllogo1.png).
 export const LOGO_SRC = `${import.meta.env.BASE_URL}brand/nkl-logo.png`;
+// The round logo (public/brand/nkl-round.png, made by tools/brand-icons.swift from data/nkl_circular.webp), for
+// small square spots: the header, footer and sign-in. The tall LOGO_SRC stays for the Home hero.
+export const LOGO_ROUND_SRC = `${import.meta.env.BASE_URL}brand/nkl-round.png`;
 
 export const RACE_POINTS = [15, 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 

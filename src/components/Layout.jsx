@@ -36,7 +36,7 @@ import { useUnclaimed } from "../lib/unclaimed";
 import { badgeText, useNewsUpdate } from "../lib/newsUpdate";
 import { useCommentActivity } from "../lib/newsComments";
 import ProfileAvatar from "./ProfileAvatar";
-import { LOGO_SRC } from "../lib/constants";
+import { LOGO_ROUND_SRC } from "../lib/constants";
 import { usePageTitle } from "../lib/pageMeta";
 import { colors, brandStripe, fontDisplay } from "../theme";
 
@@ -109,7 +109,7 @@ export default function Layout() {
               aria-label={`${league.name}: home`}
               sx={{ display: "flex", flexShrink: 0, mr: { xs: 0.5, sm: 1.5 }, borderRadius: 1, "&:focus-visible": { outline: `2px solid ${colors.gold}`, outlineOffset: 2 } }}
             >
-              <Box component="img" src={LOGO_SRC} alt="NKL" sx={{ height: 40, width: "auto", display: "block" }} />
+              <Box component="img" src={LOGO_ROUND_SRC} alt="NKL" sx={{ height: 40, width: 40, display: "block" }} />
             </Box>
             {/* Phones: the page name here, the tabs in the bottom bar. */}
             <Typography sx={{ display: { xs: "block", md: "none" }, flex: 1, minWidth: 0, fontFamily: fontDisplay, fontSize: "0.875rem" }} noWrap>
@@ -175,7 +175,7 @@ export default function Layout() {
       <Box component="footer" sx={{ borderTop: `1px solid ${colors.line}`, py: 3, mt: 3, mb: { xs: "64px", md: 0 } }}>
         <Container maxWidth="lg" sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
           <Stack direction="row" spacing={1.5} alignItems="center">
-            <Box component="img" src={LOGO_SRC} alt="" sx={{ height: 40, width: "auto", display: "block" }} />
+            <Box component="img" src={LOGO_ROUND_SRC} alt="" sx={{ height: 44, width: 44, display: "block" }} />
             <div>
               <Typography sx={{ fontFamily: fontDisplay, fontSize: "0.875rem" }}>{league.name}</Typography>
               {league.season && <Typography sx={{ color: colors.muted, fontSize: "0.9375rem" }}>{league.season}</Typography>}

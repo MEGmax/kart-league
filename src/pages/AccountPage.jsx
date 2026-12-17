@@ -23,7 +23,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { useFlash } from "../context/FlashContext";
 import { sb, q, dbErr, authErr, sendPasswordReset } from "../lib/supabaseClient";
-import { CHARACTERS, charSrc, fmtDate, LOGO_SRC, ord, pctTxt } from "../lib/constants";
+import { CHARACTERS, charSrc, fmtDate, LOGO_ROUND_SRC, ord, pctTxt } from "../lib/constants";
 import { ProvisionalBadge, RatingChart, RatingDelta, fmtRating, signed } from "../components/RatingBits";
 import { bestTracks, trackCup } from "../lib/tracks";
 import { compute, playerSlug } from "../lib/standings";
@@ -94,7 +94,7 @@ function AuthForm() {
   return (
     <Container maxWidth="sm" sx={{ py: 3 }}>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
-        <Box component="img" src={LOGO_SRC} alt="" sx={{ height: 52, width: "auto" }} />
+        <Box component="img" src={LOGO_ROUND_SRC} alt="" sx={{ height: 56, width: 56, flexShrink: 0 }} />
         <div>
           <Typography component="h1" sx={{ fontFamily: fontDisplay, fontSize: { xs: "1.375rem", md: "1.75rem" }, lineHeight: 1.15 }}>{up ? "Create an account" : "Sign in"}</Typography>
           <Typography sx={{ color: colors.muted }}>{up ? "Join the league to enter results and sign up for cup nights." : "Welcome back to the league."}</Typography>
