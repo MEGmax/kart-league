@@ -19,6 +19,7 @@ import RacerFace from "../components/RacerFace";
 import QuoteAudio from "../components/QuoteAudio";
 import ShareStory from "../components/ShareStory";
 import NewsComments from "../components/NewsComments";
+import { useStoryViews, viewsText } from "../lib/newsViews";
 import { PageTitle } from "../components/PageBits";
 import { useNewsUpdate } from "../lib/newsUpdate";
 
@@ -37,6 +38,7 @@ function Story({ story }) {
   // Opening a story ticks it off the news update on your profile.
   const { read } = useNewsUpdate(null);
   useEffect(() => { read(story.slug); }, [read, story.slug]);
+  const views = useStoryViews(story.slug);
   return (
     <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
       <Link component={RouterLink} to="/news" sx={{ color: colors.link }}>League news</Link>
@@ -49,6 +51,7 @@ function Story({ story }) {
             {story.byline} · Season {story.season},{" "}
             <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>{weekName(story)}</Link>
             {" "}· {fmtDate(story.date)}
+            {views != null && <> · {viewsText(views)}</>}
           </Typography>
           <ShareStory story={story} sx={{ flexShrink: 0 }} />
         </Stack>

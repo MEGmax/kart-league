@@ -1282,6 +1282,45 @@ revoke execute on function public.story_comments, public.post_comment, public.de
 grant execute on function public.story_comments, public.post_comment, public.delete_comment, public.vote_comment,
   public.my_comment_activity to authenticated;
 
+-- ============ v17: how many people have read each League news story ============
+-- One row per story and reader: a signed-in reader counts once per account, a signed-out one once per
+-- browser (a random id the site keeps in localStorage), so reloading doesn't add views. Nobody reads the
+-- rows; the site only sees counts, through record_story_view (anyone, signed in or not: the one write a
+-- signed-out visitor can make) and story_views.
+create table if not exists public.news_story_views (
+  story text not null check (story ~ '^[a-z0-9-]{1,120}$'),
+  viewer uuid not null,
+  viewed_at timestamptz not null default now(),
+  primary key (story, viewer)
+);
+alter table public.news_story_views enable row level security;
+revoke all on public.news_story_views from anon, authenticated;
+
+-- Counts you as a reader of the story (once) and returns its number of readers.
+create or replace function public.record_story_view(p_story text, p_viewer uuid default null) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare
+  s text := btrim(coalesce(p_story, ''));
+  who uuid := coalesce(auth.uid(), p_viewer);
+  n bigint;
+begin
+  if s !~ '^[a-z0-9-]{1,120}$' then raise exception 'That story doesn''t exist.'; end if;
+  if who is not null then
+    insert into news_story_views (story, viewer) values (s, who) on conflict do nothing;
+  end if;
+  select count(*) into n from news_story_views where story = s;
+  return n;
+end $$;
+
+-- Every story's number of readers.
+create or replace function public.story_views() returns table (story text, views bigint)
+language sql stable security definer set search_path = public as $$
+  select story, count(*) from news_story_views group by story;
+$$;
+
+revoke execute on function public.record_story_view, public.story_views from public;
+grant execute on function public.record_story_view, public.story_views to anon, authenticated;
+
 -- ============ what signed-out visitors can see ============
 -- Exactly what the public pages show: no account ids, no emails, no RSVPs, no photos, and never a write.
 -- Signed-in members keep full read access to these tables (RLS still applies).
