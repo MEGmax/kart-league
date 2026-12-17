@@ -78,7 +78,7 @@ export default function Layout() {
   const tabs = isAdmin ? TABS.concat({ value: "/admin", label: "Admin", icon: <AdminPanelSettingsOutlinedIcon /> }) : TABS;
   // Pages that aren't tabs (Account, Add, Build…) select no tab at all.
   const current = tabs.some((t) => t.value === section) ? section : false;
-  const league = state ? state.league : { name: "Night Kart League", season: "" };
+  const league = state ? state.league : { name: "National Kart League", season: "" };
   usePageTitle(location.pathname, league.name);
 
   // A new page starts at the top. Opening or closing a racer's drawer (/standings ⇄ /standings/x) doesn't.

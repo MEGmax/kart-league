@@ -1,4 +1,4 @@
-# Night Kart League
+# National Kart League
 
 The website for our Mario Kart Wii league: standings, schedule, results, stats, playoffs and news.
 It's a React + MUI app built with Vite, hosted on GitHub Pages, with Supabase for accounts and data.

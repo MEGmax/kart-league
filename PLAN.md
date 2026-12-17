@@ -1,4 +1,4 @@
-# Night Kart League — Ruleset & Stats Plan
+# National Kart League — Ruleset & Stats Plan
 
 Nov 25, 2026 · @Matthew Grech
 
@@ -80,7 +80,7 @@ E = \frac{1}{1 + 10^{(R_\text{them} - R_\text{you})/400}} \qquad \Delta R = \fra
 | Margin cap | 30 points | Winning by 30+ in a cup counts as a full win |
 | Season carry-over | 50% | Season 2 starts halfway between your Season 1 rating and 1500 |
 
-&#91;embedded content: Night Kart League history page, cups 1–12 (Nov 8–22, 2026), run through the rating described above\]
+&#91;embedded content: National Kart League history page, cups 1–12 (Nov 8–22, 2026), run through the rating described above\]
 
 Under the current points-percentage rules Kieran is 2nd and Matty G 3rd. The rating flips them: Matty G earned his 1523 over 11 cups, while Kieran's 1510 rests on 4 week-1 cups and stays provisional. The top (gsote) and the order below 1500 are close to today's table.
 

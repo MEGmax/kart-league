@@ -10,7 +10,7 @@ const slugify = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace
 // Paths under the site's base (https://…/kart-league/).
 export const storyPath = (slug) => `news/${slug}/`;
 export const storyImagePath = (slug) => `assets/news/og/${slug}.jpg`;
-export const FALLBACK_IMAGE = { path: "brand/og-image.png", width: 1200, height: 630, alt: "Night Kart League" };
+export const FALLBACK_IMAGE = { path: "brand/og-image.png", width: 1200, height: 630, alt: "National Kart League" };
 
 // The picture a story's preview image is drawn from (tools/news-og.swift): a track picture, or a character's
 // full portrait. null when it has neither.
@@ -35,11 +35,11 @@ export function storyPageHtml(story, { site, image }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Night Kart League</title>
+<title>${title} · National Kart League</title>
 <meta name="description" content="${dek}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="Night Kart League">
+<meta property="og:site_name" content="National Kart League">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${dek}">
 <meta property="og:url" content="${esc(url)}">

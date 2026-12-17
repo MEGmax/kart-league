@@ -1,4 +1,4 @@
-# Night Kart League
+# National Kart League
 
 React + MUI site (repo MEGmax/kart-league, branch `main`), built with Vite and deployed to GitHub Pages
 by `.github/workflows/deploy.yml` (push to `main` triggers a build and a GitHub Actions Pages deploy — Pages

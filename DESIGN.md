@@ -1,4 +1,4 @@
-# Night Kart League design
+# National Kart League design
 
 The site should read like a league table in a printed race programme or on a broadcast, not like an
 analytics dashboard. The brand is the NKL logo (navy and red), the character art, the track pictures and
@@ -10,7 +10,7 @@ Design for a 375px phone first, then check 1280px.
 
 | Family | Used for |
 |---|---|
-| **Rubik Mono One** (display) | The wordmark ("Night Kart League" in the hero and footer) and page titles (`PageTitle`). Nothing else. |
+| **Rubik Mono One** (display) | The wordmark ("National Kart League" in the hero and footer) and page titles (`PageTitle`). Nothing else. |
 | **Barlow** 400 / 500 / 600 / 700 / 800, plus 700 and 800 italic | Everything else, numbers included. `font-variant-numeric: tabular-nums` is set on `body`, so columns line up without a monospace font. |
 
 Space Grotesk and JetBrains Mono are dropped.

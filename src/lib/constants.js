@@ -62,7 +62,7 @@ export const BUILTIN_CUPS = ["Mushroom Cup", "Flower Cup", "Star Cup", "Special 
 // seasons render as they were. playInRacers ≥ 2 turns the last playoff spot into a wild card: the top
 // playoffSpots − 1 are in and the next playInRacers race a play-in for it (src/lib/playoffs.js); 0 turns it off.
 export const DEFAULT_LEAGUE = {
-  name: "Night Kart League", season: "Season 1", seasonWeeks: 5, cupsPerWeek: 4,
+  name: "National Kart League", season: "Season 1", seasonWeeks: 5, cupsPerWeek: 4,
   playoffSpots: 4, playInRacers: 4, minParticipation: 40, defaultMax: 60,
   currentSeason: 1, rankBy: "rating", ratingStart: 400, ratingFloor: 100, ratingK: 32, ratingKProvisional: 48, provisionalCups: 5,
   marginCap: 30, carryOver: 0.5, playoffCupsPerRound: 2,
