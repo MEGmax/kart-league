@@ -17,6 +17,7 @@ import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
 import RacerFace from "../components/RacerFace";
 import QuoteAudio from "../components/QuoteAudio";
+import ShareStory from "../components/ShareStory";
 import NewsComments from "../components/NewsComments";
 import { PageTitle } from "../components/PageBits";
 import { useNewsUpdate } from "../lib/newsUpdate";
@@ -43,11 +44,14 @@ function Story({ story }) {
         <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{story.kicker}</Typography>
         <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", md: "2.25rem" }, lineHeight: 1.15, mt: 0.5 }}>{story.headline}</Typography>
         <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
-        <Typography sx={{ color: colors.muted, fontSize: "0.9375rem", mt: 1.5 }}>
-          {story.byline} · Season {story.season},{" "}
-          <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>{weekName(story)}</Link>
-          {" "}· {fmtDate(story.date)}
-        </Typography>
+        <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" sx={{ mt: 1.5 }}>
+          <Typography sx={{ color: colors.muted, fontSize: "0.9375rem" }}>
+            {story.byline} · Season {story.season},{" "}
+            <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>{weekName(story)}</Link>
+            {" "}· {fmtDate(story.date)}
+          </Typography>
+          <ShareStory story={story} sx={{ flexShrink: 0 }} />
+        </Stack>
         <NewsPicture picture={story.picture} sx={{ mt: 2.5 }} />
         <Box sx={{ mt: 3, maxWidth: 680, fontSize: "1.0625rem", lineHeight: 1.6 }}>
           {story.body.map((b, i) => b.quote ? (

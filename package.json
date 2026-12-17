@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/news-pages.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "email:preview": "node scripts/email-preview.mjs",
     "backlog": "vite-node scripts/read-backlog.mjs --",
-    "strip-gps": "node scripts/strip-gps.mjs"
+    "strip-gps": "node scripts/strip-gps.mjs",
+    "news-og": "node scripts/news-og.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.13.3",

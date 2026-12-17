@@ -1,5 +1,6 @@
 // Each page's title and description, so tabs, bookmarks and history say where you are.
-// (Link previews in chats use the static Open Graph tags in index.html: crawlers don't run the app.)
+// (Link previews in chats use the static Open Graph tags in index.html: crawlers don't run the app. A League
+// news story's shared link is its own static page, news/<slug>/: see src/lib/newsShare.js.)
 import { useEffect } from "react";
 import { storyBySlug } from "./news";
 
