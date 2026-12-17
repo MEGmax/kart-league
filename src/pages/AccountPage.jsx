@@ -22,7 +22,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { useFlash } from "../context/FlashContext";
-import { sb, q, dbErr } from "../lib/supabaseClient";
+import { sb, q, dbErr, authErr, sendPasswordReset } from "../lib/supabaseClient";
 import { CHARACTERS, charSrc, fmtDate, LOGO_SRC, ord, pctTxt } from "../lib/constants";
 import { ProvisionalBadge, RatingChart, RatingDelta, fmtRating, signed } from "../components/RatingBits";
 import { bestTracks, trackCup } from "../lib/tracks";
@@ -49,7 +49,7 @@ function roleLabel(r) {
 }
 
 function AuthForm() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, linkError, clearLinkError } = useAuth();
   const [mode, setMode] = useState("signin");
   const [form, setForm] = useState({ email: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
@@ -81,10 +81,11 @@ function AuthForm() {
     if (!form.email.trim()) { setError("Enter your email first."); return; }
     setBusy(true); setError(""); setMsg("");
     try {
-      await q(sb.auth.resetPasswordForEmail(form.email.trim(), { redirectTo: location.origin + location.pathname }));
-      setMsg("Check your inbox for a password reset link.");
+      await sendPasswordReset(form.email.trim());
+      clearLinkError();
+      setMsg(`If there's an account for ${form.email.trim()}, a password reset link is on its way. Check your spam folder too; the link works once.`);
     } catch (err) {
-      setError(dbErr(err));
+      setError(authErr(err));
     } finally {
       setBusy(false);
     }
@@ -113,6 +114,7 @@ function AuthForm() {
             autoComplete={up ? "new-password" : "current-password"} inputProps={{ minLength: 6 }}
             helperText={up ? "At least 6 characters." : ""} required
           />
+          {linkError && !error && !msg && <Alert severity="warning" onClose={clearLinkError}>{linkError}</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
           {msg && <Alert severity="info">{msg}</Alert>}
           <Button type="submit" variant="contained" disabled={busy}>

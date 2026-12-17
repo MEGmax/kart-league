@@ -28,6 +28,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
 import PullToRefresh from "./PullToRefresh";
+import SetPasswordDialog from "./SetPasswordDialog";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { liveCups } from "../lib/standings";
@@ -165,6 +166,7 @@ export default function Layout() {
       </AppBar>
 
       <PullToRefresh top={59} />
+      <SetPasswordDialog />
 
       <Box component="main" sx={{ flex: 1, py: 3, pb: { xs: 11, md: 3 } }}>
         <Outlet />

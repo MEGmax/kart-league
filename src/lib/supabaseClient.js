@@ -8,9 +8,46 @@ export const SUPABASE_CONFIG = {
   key: "sb_publishable_vGDKUa_XAhK_gRne-0sGMA_l8LlphoP",
 };
 
+// Email links that carry the session in the hash (#access_token=…&type=recovery), as password reset
+// links and links sent from the Supabase dashboard do, or an error (#error_description=…). The main
+// client below uses PKCE and would reject them, and the HashRouter would treat the hash as a route and
+// redirect it away, so they are taken out of the URL here, before either sees them, and handled by
+// AuthContext (consumeAuthRedirect).
+function takeAuthRedirect() {
+  if (typeof window === "undefined" || !location.hash) return null;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const tokens = params.get("access_token") && params.get("refresh_token");
+  const error = params.get("error_description") || params.get("error_code") || params.get("error");
+  if (!tokens && !error) return null;
+  const found = tokens
+    ? { accessToken: params.get("access_token"), refreshToken: params.get("refresh_token"), type: params.get("type") || "" }
+    : { error: (params.get("error_description") || "").replace(/\+/g, " ") || "That link didn't work.", code: params.get("error_code") || "" };
+  history.replaceState(history.state, "", location.pathname + location.search + "#/account");
+  return found;
+}
+let authRedirect = takeAuthRedirect();
+export function consumeAuthRedirect() {
+  const r = authRedirect;
+  authRedirect = null;
+  return r;
+}
+
 export const sb = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, {
   auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
+
+// Password reset emails are sent without PKCE, so the link carries the session itself and works in any
+// browser or mail app. With PKCE it only works in the browser that asked for it (which holds the code
+// verifier), and a phone's mail app usually opens it somewhere else. This client only sends the email.
+let resetClient = null;
+export function sendPasswordReset(email) {
+  if (!resetClient) {
+    resetClient = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, {
+      auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "kl-password-reset" },
+    });
+  }
+  return q(resetClient.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() }));
+}
 
 export function q(promise) {
   return promise.then((r) => {
@@ -47,6 +84,7 @@ const AUTH_ERRORS = {
   signup_disabled: "New sign-ups are switched off for this league.",
   same_password: "That's already your password. Pick a different one.",
   reauthentication_needed: "For security, sign out and back in, then try again.",
+  otp_expired: "That link has expired or was already used. Ask for a new one with Forgot password.",
 };
 export function authErr(e) {
   const c = (e && e.code) || "", m = (e && e.message) || "";
