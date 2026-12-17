@@ -10,6 +10,7 @@ function mapProfile(u) {
     id: u.id, displayName: u.display_name, email: u.email, role: u.role,
     color: u.color, favoriteCharacter: u.favorite_character,
     emailCupNights: !!u.email_cup_nights,
+    emailNewsletter: u.email_newsletter !== false, // on unless turned off (schema v18; missing before it)
     avatarPath: u.avatar_path || null,
     avatarCrop: u.avatar_crop || null, // { source, cx, cy, zoom }: how the picture was cut (see src/lib/avatarCrop.js)
     avatarUrl: null, // a signed URL, filled in by loadProfile

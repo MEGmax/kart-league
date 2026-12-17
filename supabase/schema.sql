@@ -173,6 +173,8 @@ alter table public.profiles add column if not exists favorite_tracks text[] not 
 
 -- "Email me about cup nights". Off until the person turns it on.
 alter table public.profiles add column if not exists email_cup_nights boolean not null default false;
+-- "Email me the league newsletter" (v18). On until the person turns it off.
+alter table public.profiles add column if not exists email_newsletter boolean not null default true;
 
 -- A profile picture (v11): the path of the person's own picture in the "avatars" Storage bucket
 -- (<user id>/<version>.jpg). Null shows their initials.
@@ -210,6 +212,31 @@ create table if not exists public.email_outbox (
   unique (event_id, user_id, kind, sequence)
 );
 create index if not exists email_outbox_due on public.email_outbox (next_attempt_at) where status in ('pending', 'sending');
+
+-- The league newsletter (v18). Each issue is written in the site's code (src/lib/newsletters.js); when an
+-- admin sends it, the rendered email is stored here and one outbox row is queued per member who gets it
+-- (send_newsletter). {{name}} and {{unsubscribe}} in the html/text are filled in per person by the sender.
+create table if not exists public.newsletters (
+  slug text primary key check (slug ~ '^[a-z0-9-]{1,120}$'),
+  subject text not null check (char_length(subject) between 1 and 200),
+  html text not null check (char_length(html) <= 300000),
+  text text not null check (char_length(text) <= 100000),
+  sent_at timestamptz,
+  sent_by uuid references auth.users on delete set null,
+  recipients int not null default 0,
+  updated_at timestamptz not null default now()
+);
+-- A newsletter email has no cup night: kind 'newsletter', the issue's slug, and sequence 0 for the real send
+-- (1, 2, … for an admin's test copies).
+alter table public.email_outbox alter column event_id drop not null;
+alter table public.email_outbox add column if not exists newsletter text references public.newsletters (slug) on delete cascade;
+alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
+alter table public.email_outbox add constraint email_outbox_kind_check
+  check (kind in ('invite', 'update', 'cancel', 'reminder', 'newsletter'));
+alter table public.email_outbox drop constraint if exists email_outbox_target;
+alter table public.email_outbox add constraint email_outbox_target
+  check ((kind = 'newsletter') = (newsletter is not null) and (kind = 'newsletter') = (event_id is null));
+create unique index if not exists email_outbox_newsletter on public.email_outbox (newsletter, user_id, sequence) where newsletter is not null;
 
 -- ---- added in v5: recording a whole cup night at once ----
 -- A member's night arrives as one submission per cup, sharing a batch id so an admin reviews them together.
@@ -368,7 +395,7 @@ drop policy if exists "update own" on public.profiles;
 create policy "read own or admin" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin());
 create policy "update own" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 revoke insert, update, delete on public.profiles from anon, authenticated;
-grant update (display_name, color, favorite_character, favorite_vehicle, favorite_tracks, email_cup_nights, avatar_path, avatar_crop, updated_at) on public.profiles to authenticated;
+grant update (display_name, color, favorite_character, favorite_vehicle, favorite_tracks, email_cup_nights, email_newsletter, avatar_path, avatar_crop, updated_at) on public.profiles to authenticated;
 
 -- Submissions: members create and see their own; admins see and review all.
 drop policy if exists "read own or admin" on public.submissions;
@@ -423,6 +450,8 @@ revoke insert, update, delete on public.event_track_votes from anon, authenticat
 
 -- Email tokens and the outbox have no policies: only the functions below and the service role reach them.
 revoke all on public.email_tokens, public.email_outbox from anon, authenticated;
+alter table public.newsletters enable row level security;
+revoke all on public.newsletters from anon, authenticated;
 
 -- ============ actions ============
 
@@ -968,13 +997,19 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- The unsubscribe link in every email. The token is the only credential, so signed-out visitors can use it.
-create or replace function public.unsubscribe_email(p_token uuid) returns boolean
+-- p_list says which emails stop: 'cup_nights' (the default) or 'newsletter' (v18).
+drop function if exists public.unsubscribe_email(uuid);
+create or replace function public.unsubscribe_email(p_token uuid, p_list text default 'cup_nights') returns boolean
 language plpgsql security definer set search_path = public as $$
 declare uid uuid;
 begin
   select user_id into uid from email_tokens where token = p_token;
   if uid is null then return false; end if;
-  update profiles set email_cup_nights = false, updated_at = now() where id = uid;
+  if p_list = 'newsletter' then
+    update profiles set email_newsletter = false, updated_at = now() where id = uid;
+  else
+    update profiles set email_cup_nights = false, updated_at = now() where id = uid;
+  end if;
   return true;
 end $$;
 
@@ -1003,10 +1038,12 @@ end $$;
 -- The background sender (send-emails Edge Function, service role only) calls this for a batch. It drops
 -- emails that no longer apply and marks the rest 'sending'. Rows stuck in 'sending' for 10 minutes are
 -- retried; the sender passes the row id to the email provider as an idempotency key, so a retry can't
--- deliver twice.
+-- deliver twice. Newsletter rows (v18) come with the issue's subject, html and text.
+drop function if exists public.claim_emails(int, timestamptz);
 create or replace function public.claim_emails(p_limit int default 20, p_now timestamptz default now())
 returns table (id bigint, kind text, seq int, email text, display_name text, unsubscribe_token uuid,
-               event_id uuid, starts_at timestamptz, cups text[], notes text, timezone text)
+               event_id uuid, starts_at timestamptz, cups text[], notes text, timezone text,
+               newsletter text, subject text, html text, body_text text)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 begin
@@ -1023,6 +1060,10 @@ begin
     for update skip locked
   ), judged as (
     select o.id, case
+      when o.kind = 'newsletter' then case
+        when coalesce(u.email, '') = '' then 'no email address'
+        when o.sequence = 0 and not coalesce(p.email_newsletter, true) then 'opted out'
+      end
       when not coalesce(p.email_cup_nights, false) then 'opted out'
       when coalesce(u.email, '') = '' then 'no email address'
       when o.kind <> 'cancel' and e.status = 'cancelled' then 'cup night cancelled'
@@ -1038,7 +1079,7 @@ begin
     end as skip
     from email_outbox o
     join due d on d.id = o.id
-    join events e on e.id = o.event_id
+    left join events e on e.id = o.event_id
     left join profiles p on p.id = o.user_id
     left join auth.users u on u.id = o.user_id
   ), skipped as (
@@ -1048,11 +1089,13 @@ begin
   ), claimed as (
     update email_outbox o set status = 'sending', attempts = o.attempts + 1, locked_at = p_now
     from judged j where o.id = j.id and j.skip is null
-    returning o.id, o.kind, o.sequence, o.user_id, o.event_id
+    returning o.id, o.kind, o.sequence, o.user_id, o.event_id, o.newsletter
   )
-  select c.id, c.kind, c.sequence, u.email::text, p.display_name, t.token, e.id, e.starts_at, e.cups, e.notes, league_timezone()
+  select c.id, c.kind, c.sequence, u.email::text, p.display_name, t.token, e.id, e.starts_at, e.cups, e.notes, league_timezone(),
+         n.slug, n.subject, n.html, n.text
   from claimed c
-  join events e on e.id = c.event_id
+  left join events e on e.id = c.event_id
+  left join newsletters n on n.slug = c.newsletter
   join auth.users u on u.id = c.user_id
   join profiles p on p.id = c.user_id
   left join email_tokens t on t.user_id = c.user_id
@@ -1320,6 +1363,69 @@ $$;
 
 revoke execute on function public.record_story_view, public.story_views from public;
 grant execute on function public.record_story_view, public.story_views to anon, authenticated;
+
+-- ============ v18: sending the league newsletter ============
+-- An admin sends an issue from the Admin page: the site renders it (src/lib/newsletters.js) and passes the
+-- subject, html and text here. With p_test it goes to the admin alone, as often as they like, and the issue
+-- can still change; otherwise it's queued once for every confirmed member with the newsletter on, and the
+-- issue is locked. Returns how many emails were queued.
+create or replace function public.send_newsletter(p_slug text, p_subject text, p_html text, p_text text, p_test boolean default false)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  s text := btrim(coalesce(p_slug, ''));
+  sent timestamptz;
+  n int;
+begin
+  if not is_admin() then raise exception 'Only admins can send the newsletter.'; end if;
+  if s !~ '^[a-z0-9-]{1,120}$' then raise exception 'That newsletter doesn''t exist.'; end if;
+  if btrim(coalesce(p_subject, '')) = '' or btrim(coalesce(p_html, '')) = '' then raise exception 'The newsletter is empty.'; end if;
+  select sent_at into sent from newsletters where slug = s;
+  if sent is not null and not p_test then raise exception 'This newsletter has already been sent.'; end if;
+  insert into newsletters (slug, subject, html, text) values (s, btrim(p_subject), p_html, coalesce(p_text, ''))
+  on conflict (slug) do update set subject = excluded.subject, html = excluded.html, text = excluded.text, updated_at = now()
+    where newsletters.sent_at is null;
+
+  if p_test then
+    insert into email_outbox (user_id, kind, sequence, newsletter)
+    select auth.uid(), 'newsletter', coalesce(max(o.sequence), 0) + 1, s
+    from email_outbox o where o.newsletter = s and o.user_id = auth.uid();
+    return 1;
+  end if;
+
+  insert into email_outbox (user_id, kind, sequence, newsletter)
+  select p.id, 'newsletter', 0, s
+  from profiles p join auth.users u on u.id = p.id
+  where p.email_newsletter and u.email_confirmed_at is not null and coalesce(u.email, '') <> ''
+  on conflict (newsletter, user_id, sequence) where newsletter is not null do nothing;
+  get diagnostics n = row_count;
+  update newsletters set sent_at = now(), sent_by = auth.uid(), recipients = n where slug = s;
+  return n;
+end $$;
+
+-- For the Admin page: how many members get the newsletter, and each sent issue's delivery so far.
+create or replace function public.newsletter_audience() returns int
+language sql stable security definer set search_path = public as $$
+  select case when is_admin() then (
+    select count(*)::int from profiles p join auth.users u on u.id = p.id
+    where p.email_newsletter and u.email_confirmed_at is not null and coalesce(u.email, '') <> ''
+  ) end;
+$$;
+
+create or replace function public.newsletter_status()
+returns table (slug text, sent_at timestamptz, recipients int, delivered int, failed int, waiting int)
+language sql stable security definer set search_path = public as $$
+  select n.slug, n.sent_at, n.recipients,
+    count(o.id) filter (where o.sequence = 0 and o.status in ('sent', 'logged'))::int,
+    count(o.id) filter (where o.sequence = 0 and o.status in ('failed', 'skipped'))::int,
+    count(o.id) filter (where o.sequence = 0 and o.status in ('pending', 'sending'))::int
+  from newsletters n left join email_outbox o on o.newsletter = n.slug
+  where is_admin()
+  group by n.slug, n.sent_at, n.recipients;
+$$;
+
+revoke execute on function public.send_newsletter, public.newsletter_audience, public.newsletter_status from public, anon;
+grant execute on function public.send_newsletter, public.newsletter_audience, public.newsletter_status to authenticated;
 
 -- ============ what signed-out visitors can see ============
 -- Exactly what the public pages show: no account ids, no emails, no RSVPs, no photos, and never a write.

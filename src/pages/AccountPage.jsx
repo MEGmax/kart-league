@@ -426,17 +426,17 @@ function RecentForm({ stats }) {
 // "Email me about cup nights": off by default; saves as soon as it's flipped.
 function EmailPreferences({ profile }) {
   const { user, refreshProfile } = useAuth();
-  const [on, setOn] = useState(profile.emailCupNights);
+  const [on, setOn] = useState({ email_cup_nights: profile.emailCupNights, email_newsletter: profile.emailNewsletter });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function toggle(next) {
-    setOn(next); setBusy(true); setError("");
+  async function toggle(col, next) {
+    setOn((o) => ({ ...o, [col]: next })); setBusy(true); setError("");
     try {
-      await q(sb.from("profiles").update({ email_cup_nights: next, updated_at: new Date().toISOString() }).eq("id", user.id));
+      await q(sb.from("profiles").update({ [col]: next, updated_at: new Date().toISOString() }).eq("id", user.id));
       await refreshProfile();
     } catch (err) {
-      setOn(!next);
+      setOn((o) => ({ ...o, [col]: !next }));
       setError(dbErr(err));
     } finally {
       setBusy(false);
@@ -447,11 +447,22 @@ function EmailPreferences({ profile }) {
     <Panel title="Emails">
       <FormControlLabel
         sx={{ display: "flex" }}
-        control={<Switch checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} />}
+        control={<Switch checked={on.email_cup_nights} disabled={busy} onChange={(e) => toggle("email_cup_nights", e.target.checked)} />}
         label="Email me about cup nights"
       />
       <Typography variant="body2" sx={{ color: colors.muted, mt: 0.5 }}>
-        An invite with a calendar file when a cup night is scheduled, updates if it changes or is cancelled, and a reminder on the day if you're in. Sent to <b>{user.email}</b>. Every email has an unsubscribe link.
+        An invite with a calendar file when a cup night is scheduled, updates if it changes or is cancelled, and a reminder on the day if you're in.
+      </Typography>
+      <FormControlLabel
+        sx={{ display: "flex", mt: 1.5 }}
+        control={<Switch checked={on.email_newsletter} disabled={busy} onChange={(e) => toggle("email_newsletter", e.target.checked)} />}
+        label="Email me the league newsletter"
+      />
+      <Typography variant="body2" sx={{ color: colors.muted, mt: 0.5 }}>
+        After cup nights: the results, the storylines and what's next. <RouterLink to="/newsletter" style={{ color: colors.link }}>Read past issues</RouterLink>.
+      </Typography>
+      <Typography variant="body2" sx={{ color: colors.muted, mt: 1.5 }}>
+        Sent to <b>{user.email}</b>. Every email has an unsubscribe link.
       </Typography>
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
     </Panel>
@@ -683,7 +694,7 @@ function SignedInView() {
         </Stack>
 
         <Stack spacing={5} sx={{ minWidth: 0 }}>
-          <EmailPreferences key={String(profile.emailCupNights)} profile={profile} />
+          <EmailPreferences key={`${profile.emailCupNights}-${profile.emailNewsletter}`} profile={profile} />
           {isAdmin && <GeminiKey />}
           <Panel title="Sign-in and security">
             <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>

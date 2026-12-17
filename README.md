@@ -165,11 +165,13 @@ outbox, and stale ones are dropped when sending starts.
 
 #### Turning emails on
 
-1. **Domain.** Email providers only send from a verified domain, so this waits on the custom domain. At
-   [resend.com](https://resend.com) (free: 3,000 emails/month, 100/day), add the domain and its DNS records,
-   and create an API key.
-2. **Secrets and functions.** Copy `.env.example` to `.env` and fill it in (`EMAIL_MODE=send`,
-   `RESEND_API_KEY`, `EMAIL_FROM`, and a random `CRON_SECRET`), then:
+1. **A way to send.** Either a Gmail account for the league (no domain needed): turn on 2-Step
+   Verification and make an app password (myaccount.google.com › Security › App passwords); emails go out
+   through Gmail's SMTP on port 465, up to ~500 a day. Or, once there's a custom domain, a
+   [resend.com](https://resend.com) account (free: 3,000 emails/month, 100/day) with the domain's DNS records
+   and an API key.
+2. **Secrets and functions.** Copy `.env.example` to `.env` and fill it in (`EMAIL_MODE=send`, either
+   `SMTP_USER`/`SMTP_PASS` or `RESEND_API_KEY`, `EMAIL_FROM`, and a random `CRON_SECRET`), then:
    ```sh
    npx supabase login     # opens the browser; uses a personal access token, not the project's API keys
    npx supabase secrets set --env-file .env --project-ref ikbcapdpatjwozjdgcqk
@@ -181,6 +183,14 @@ outbox, and stale ones are dropped when sending starts.
 3. **Database.** Supabase › Database › Extensions: turn on **pg_cron** and **pg_net**. In the SQL editor run
    `select vault.create_secret('<the same CRON_SECRET>', 'email_worker_secret');`, then re-run
    `supabase/schema.sql`, which schedules the two jobs once the extensions and secret exist.
+
+#### The league newsletter
+
+Each issue is written in `src/lib/newsletters.js` and can be read on the site at `#/newsletter/<slug>`.
+**Admin › Newsletter** sends it: **Send me a test** first (only to you, as often as you like), then
+**Send to everyone**, which queues it once for every confirmed member with "Email me the league newsletter"
+on (on by default; the profile and the email's unsubscribe link turn it off) and locks the issue. It goes
+out through the same outbox and `send-emails` function as cup night emails, so it needs the steps above.
 
 #### Trying it locally
 

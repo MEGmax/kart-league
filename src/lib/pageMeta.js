@@ -3,6 +3,7 @@
 // news story's shared link is its own static page, news/<slug>/: see src/lib/newsShare.js.)
 import { useEffect } from "react";
 import { storyBySlug } from "./news";
+import { newsletterBySlug } from "./newsletters";
 
 const PAGES = {
   "/standings": ["Home", "Live standings: ratings, cup wins and characters for every racer."],
@@ -18,7 +19,8 @@ const PAGES = {
   "/build": ["Cup builder", "Build the next cup and start racing."],
   "/admin": ["Admin", "League admin."],
   "/account": ["Your account", "Sign in, your profile and cup night emails."],
-  "/unsubscribe": ["Email settings", "Cup night email settings."],
+  "/unsubscribe": ["Email settings", "Cup night and newsletter email settings."],
+  "/newsletter": ["Newsletter", "The league newsletter, sent to members after cup nights."],
 };
 
 function setMeta(name, content) {
@@ -33,6 +35,8 @@ export function usePageTitle(pathname, league) {
     const [title, description] = PAGES["/" + first] || [null, null];
     const who = first === "standings" && second ? decodeURIComponent(second) : null;
     const story = first === "news" && second ? storyBySlug(second) : null;
+    const issue = first === "newsletter" && second ? newsletterBySlug(second) : null;
+    if (issue) { document.title = [issue.subject, title, league].filter(Boolean).join(" · "); setMeta("description", issue.preheader); return; }
     document.title = [story ? story.headline : who, title, league].filter(Boolean).join(" · ");
     if (story) setMeta("description", story.dek);
     else if (description) setMeta("description", who ? `${who}'s season in the ${league}: every cup, tracks and head-to-heads.` : description);

@@ -1,4 +1,4 @@
-// Cup night emails: what each one says, and the send loop. Plain JS with no imports beyond ./ics.js,
+// Cup night emails and the league newsletter: what each one says, and the send loop. Plain JS with no imports beyond ./ics.js,
 // so the send-emails Edge Function (Deno), the tests and `npm run email:preview` (Node) share it.
 import { buildIcs, cupsLabel } from "./ics.js";
 
@@ -6,12 +6,18 @@ export const DEFAULT_SITE_URL = "https://megmax.github.io/kart-league/";
 export const DEFAULT_FROM = "National Kart League <cup-nights@example.com>";
 
 // Reads the function's environment (Deno.env / process.env) into one config object.
-// Emails are only really sent with EMAIL_MODE=send and an API key; anything else logs them.
+// Emails are only really sent with EMAIL_MODE=send and a way to send: SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS,
+// e.g. a Gmail account with an app password) or a Resend API key. Anything else logs them.
 export function emailConfig(env) {
   const get = (k) => (typeof env === "function" ? env(k) : env[k]) || "";
   const apiKey = get("RESEND_API_KEY");
+  const smtp = get("SMTP_HOST") && get("SMTP_USER") && get("SMTP_PASS")
+    ? { host: get("SMTP_HOST"), port: Number(get("SMTP_PORT")) || 465, user: get("SMTP_USER"), pass: get("SMTP_PASS") }
+    : null;
   return {
-    mode: get("EMAIL_MODE") === "send" && apiKey ? "send" : "log",
+    mode: get("EMAIL_MODE") === "send" && (smtp || apiKey) ? "send" : "log",
+    transport: smtp ? "smtp" : "resend",
+    smtp,
     apiKey,
     from: get("EMAIL_FROM") || DEFAULT_FROM,
     siteUrl: withSlash(get("SITE_URL") || DEFAULT_SITE_URL),
@@ -34,8 +40,25 @@ export function eventLink(cfg, eventId) {
   return `${cfg.siteUrl}#/schedule/${eventId}`;
 }
 
-export function unsubscribeLink(cfg, token) {
-  return `${cfg.siteUrl}#/unsubscribe/${token}`;
+// list: "cup_nights" (the default) or "newsletter": which emails the link turns off.
+export function unsubscribeLink(cfg, token, list = "cup_nights") {
+  return `${cfg.siteUrl}#/unsubscribe/${token}${list === "newsletter" ? "?list=newsletter" : ""}`;
+}
+
+// A newsletter issue arrives rendered (send_newsletter stores the site's rendering); only {{name}} and
+// {{unsubscribe}} are filled in here, per person.
+export function renderNewsletter(row, cfg) {
+  const unsub = unsubscribeLink(cfg, row.unsubscribe_token, "newsletter");
+  const name = row.display_name || "racer";
+  const fill = (s, escape) => String(s || "")
+    .split("{{name}}").join(escape ? esc(name) : name)
+    .split("{{unsubscribe}}").join(escape ? esc(unsub) : unsub);
+  const headers = {};
+  if (cfg.functionsUrl) {
+    headers["List-Unsubscribe"] = `<${cfg.functionsUrl}/unsubscribe?token=${row.unsubscribe_token}&list=newsletter>`;
+    headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+  }
+  return { to: row.email, from: cfg.from, subject: row.subject, text: fill(row.body_text, false), html: fill(row.html, true), headers, attachments: [] };
 }
 
 function esc(s) {
@@ -59,6 +82,7 @@ const COPY = {
 
 // row: one claim_emails() result { id, kind, seq, email, display_name, unsubscribe_token, event_id, starts_at, cups, notes, timezone }
 export function renderEmail(row, cfg, now = new Date()) {
+  if (row.kind === "newsletter") return renderNewsletter(row, cfg);
   const copy = COPY[row.kind];
   if (!copy) throw new Error(`Unknown email kind: ${row.kind}`);
   const when = formatWhen(row.starts_at, row.timezone || "America/Toronto");
@@ -119,6 +143,25 @@ ${notes ? `<p style="margin:0 0 6px;white-space:pre-line"><b>Notes:</b> ${esc(no
   }
 
   return { to: row.email, from: cfg.from, subject, text, html, headers, attachments };
+}
+
+// SMTP (e.g. smtp.gmail.com on port 465 with an app password). createTransport is nodemailer's, passed in so
+// this file stays import-free. SMTP has no idempotency key: the key goes in a header for tracing only.
+export function smtpDeliver(cfg, createTransport) {
+  let transport = null;
+  return async function deliver(msg, key) {
+    if (!transport) {
+      transport = createTransport({
+        host: cfg.smtp.host, port: cfg.smtp.port, secure: cfg.smtp.port === 465,
+        auth: { user: cfg.smtp.user, pass: cfg.smtp.pass },
+      });
+    }
+    await transport.sendMail({
+      from: msg.from, to: msg.to, subject: msg.subject, text: msg.text, html: msg.html,
+      headers: { ...msg.headers, "X-Entity-Ref-ID": key },
+      attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
+    });
+  };
 }
 
 export function idempotencyKey(row) {
