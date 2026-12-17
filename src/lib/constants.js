@@ -7,6 +7,11 @@ export const UNKNOWN_CUP = "Unknown Cup";
 
 // The NKL logo (public/brand, made from data/nkllogo1.png).
 export const LOGO_SRC = `${import.meta.env.BASE_URL}brand/nkl-logo.png`;
+// The league's contact email and its commissioner, on the Contact page (#/contact). `player` is the commissioner's
+// league player, for their picture and season link; `character` is the face shown to signed-out visitors.
+export const CONTACT_EMAIL = "thenationalkartingleague@gmail.com";
+export const COMMISSIONER = { name: "Matthew", player: "Matty G", character: "Yoshi" };
+
 // The round logo (public/brand/nkl-round.png, made by tools/brand-icons.swift from data/nkl_circular.webp), for
 // small square spots: the header, footer and sign-in. The tall LOGO_SRC stays for the Home hero.
 export const LOGO_ROUND_SRC = `${import.meta.env.BASE_URL}brand/nkl-round.png`;

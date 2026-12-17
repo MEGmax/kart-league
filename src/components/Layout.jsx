@@ -27,6 +27,7 @@ import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
+import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import PullToRefresh from "./PullToRefresh";
 import SetPasswordDialog from "./SetPasswordDialog";
 import { useAuth } from "../context/AuthContext";
@@ -95,7 +96,7 @@ export default function Layout() {
   const tabAria = (t) => (t.value === "/join" && live ? "Join, a cup is being raced" : t.label);
 
   const more = tabs.slice(PRIMARY);
-  const moreActive = more.some((t) => t.value === section) || section === "/account";
+  const moreActive = more.some((t) => t.value === section) || section === "/account" || section === "/contact";
 
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -181,13 +182,18 @@ export default function Layout() {
               {league.season && <Typography sx={{ color: colors.muted, fontSize: "0.9375rem" }}>{league.season}</Typography>}
             </div>
           </Stack>
-          <Typography
-            component={RouterLink}
-            to="/account"
-            sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}
-          >
-            {user ? "Your account" : "Sign in or create an account"}
-          </Typography>
+          <Stack direction="row" spacing={3} alignItems="center" useFlexGap flexWrap="wrap">
+            <Typography component={RouterLink} to="/contact" sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}>
+              Contact
+            </Typography>
+            <Typography
+              component={RouterLink}
+              to="/account"
+              sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}
+            >
+              {user ? "Your account" : "Sign in or create an account"}
+            </Typography>
+          </Stack>
         </Container>
       </Box>
 
@@ -212,7 +218,7 @@ export default function Layout() {
             <BottomNavigationAction key={t.value} value={t.value} label={t.label} aria-label={tabAria(t)}
               icon={t.value === "/join" && live ? <Badge color="error" variant="dot">{t.icon}</Badge> : t.icon} />
           ))}
-          <BottomNavigationAction value="more" label="More" aria-label="More: news, playoffs, rules and your account" aria-haspopup="menu"
+          <BottomNavigationAction value="more" label="More" aria-label="More: news, playoffs, rules, contact and your account" aria-haspopup="menu"
             icon={<MoreHorizIcon />} />
         </BottomNavigation>
       </Paper>
@@ -228,6 +234,9 @@ export default function Layout() {
             <ListItemIcon><AddCircleOutlineIcon /></ListItemIcon>{isAdmin ? "Add results" : "Submit results"}
           </MenuItem>
         )}
+        <MenuItem selected={section === "/contact"} onClick={() => { setMoreAt(null); navigate("/contact"); }}>
+          <ListItemIcon><MailOutlineIcon /></ListItemIcon>Contact
+        </MenuItem>
         <MenuItem selected={section === "/account"} onClick={() => { setMoreAt(null); navigate("/account"); }}>
           <ListItemIcon><PersonOutlineIcon /></ListItemIcon>{user ? "Your account" : "Sign in"}{user && toCheck ? ` (${toCheck} new)` : ""}
         </MenuItem>
