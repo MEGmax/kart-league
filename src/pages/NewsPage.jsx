@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import Link from "@mui/material/Link";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import { NEWS, storyBySlug } from "../lib/news";
+import { NEWS, storyBySlug, weekName } from "../lib/news";
 import { fmtDate } from "../lib/constants";
 import { playerSlug } from "../lib/standings";
 import { useLeagueData } from "../context/LeagueDataContext";
@@ -45,7 +45,7 @@ function Story({ story }) {
         <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
         <Typography sx={{ color: colors.muted, fontSize: "0.9375rem", mt: 1.5 }}>
           {story.byline} · Season {story.season},{" "}
-          <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>Week {story.week}</Link>
+          <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>{weekName(story)}</Link>
           {" "}· {fmtDate(story.date)}
         </Typography>
         <NewsPicture picture={story.picture} sx={{ mt: 2.5 }} />
@@ -114,7 +114,7 @@ function newsWeeks(stories) {
   const m = new Map();
   for (const s of stories) {
     const key = `${s.season}-${s.week}`;
-    if (!m.has(key)) m.set(key, { key, season: s.season, week: s.week, count: 0 });
+    if (!m.has(key)) m.set(key, { key, season: s.season, week: s.week, name: weekName(s), count: 0 });
     m.get(key).count += 1;
   }
   return [...m.values()].sort((a, b) => b.season - a.season || b.week - a.week);
@@ -129,7 +129,7 @@ function NewsList() {
   const asked = weeks.find((w) => w.season === askedSeason && String(w.week) === params.get("week"));
   const value = asked ? asked.key : "all";
   const stories = asked ? NEWS.filter((s) => s.season === asked.season && s.week === asked.week) : NEWS;
-  const label = (w) => (manySeasons ? `S${w.season} · Week ${w.week}` : `Week ${w.week}`);
+  const label = (w) => (manySeasons ? `S${w.season} · ${w.name}` : w.name);
 
   function pick(key) {
     const next = new URLSearchParams(params);

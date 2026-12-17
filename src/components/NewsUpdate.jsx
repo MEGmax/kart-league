@@ -24,7 +24,7 @@ export default function NewsUpdate({ update }) {
         <Button size="small" color="inherit" onClick={() => read(unread.map((s) => s.slug))}>Mark as read</Button>
       </Stack>
       <Typography sx={{ color: colors.muted, mt: 0.5, mb: 1.5 }}>
-        {plural(unread.length, "story", "stories")} from the Week {edition.week} interviews, {fmtDate(edition.date)}.
+        {plural(unread.length, "story", "stories")} {edition.name ? `on the ${edition.name.toLowerCase()}` : `from the Week ${edition.week} interviews`}, {fmtDate(edition.date)}.
       </Typography>
       <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, borderBottom: `1px solid ${colors.line}` }}>
         {unread.map((s) => (

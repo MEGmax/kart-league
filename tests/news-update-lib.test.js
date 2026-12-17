@@ -23,6 +23,11 @@ describe("newsUpdate", () => {
     expect(newsUpdate(news, ["b", "c"], "gsote").unread).toEqual([]);
   });
 
+  it("names an edition that isn't a regular week", () => {
+    const playoffs = [{ ...story("p", 6), edition: "Playoffs" }, ...news];
+    expect(newsUpdate(playoffs, null, null).edition).toEqual({ season: 1, week: 6, name: "Playoffs", date: "2026-12-06" });
+  });
+
   it("is empty with no news", () => {
     expect(newsUpdate([], [], null)).toEqual({ edition: null, stories: [], unread: [] });
   });
@@ -53,7 +58,7 @@ describe("NEWS", () => {
     }
   });
 
-  it("has the Week 5 stories as the latest edition", () => {
-    expect(newsUpdate(NEWS, [], null).stories.map((s) => s.slug)).toEqual(["gerrard-five-of-six", "commissioner-bans-nunchucks", "lucas-no-practice-round"]);
+  it("has the playoff preview as the latest edition", () => {
+    expect(newsUpdate(NEWS, [], null).stories.map((s) => s.slug)).toEqual(["nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview"]);
   });
 });

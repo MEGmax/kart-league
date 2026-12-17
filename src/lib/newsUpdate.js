@@ -16,7 +16,7 @@ export function newsUpdate(news, read, mine) {
   const unread = stories
     .filter((s) => !seen.has(s.slug))
     .map((s) => ({ ...s, featuresYou: !!mine && s.racers.includes(mine) }));
-  return { edition: { season: top.season, week: top.week, date: top.date }, stories, unread };
+  return { edition: { season: top.season, week: top.week, name: top.edition, date: top.date }, stories, unread };
 }
 
 // Pure: the read list after reading `slugs`, keeping only stories that still exist (so it stays small).

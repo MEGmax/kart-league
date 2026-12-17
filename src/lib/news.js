@@ -3,13 +3,89 @@
 // invented. The numbers in a story are as of the night it covers, like a printed paper, so they are written
 // out here rather than computed.
 //
-// A story: slug (its #/news/<slug> link), date (the night it covers), season, week, kicker (a short label
+// A story: slug (its #/news/<slug> link), date (the night it covers), season, week, edition (optional: what
+// to call its week instead of "Week N", e.g. "Playoffs"), kicker (a short label
 // above the headline), headline, dek (the one-line summary), byline, picture (a track from TRACKS, or a
 // character), racers (league player names, linked to their season at the end of the story) and body: a list
 // of { p } paragraphs and { quote, by, audio } pull quotes. `audio` is the quote's clip from the interview
 // recording, in public/assets/news/audio/ (played by QuoteAudio); a quote without one has no play button.
 
 export const NEWS = [
+  // Playoff preview (Sunday 2026-12-20: play-in, semifinals and final, one cup a round). No interview yet, so
+  // every quote is from an earlier week's interview, said where it was; the numbers are the final regular-season
+  // standings and the cups raced together. Week 6 is the first week after seasonWeeks (5): the playoffs.
+  {
+    slug: "nunchucks-banned-for-playoffs",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · Off the track",
+    headline: "Nunchucks banned for everyone, starting with the playoffs",
+    dek: "The commissioner moves the ban up a season. Steering controls only, and the commissioner draws Kieran in the semifinal.",
+    byline: "NKL News Desk",
+    picture: { character: "Dry Bones" },
+    racers: ["Matty G", "Kieran4145", "gsote"],
+    body: [
+      { p: "In Week 5, Commissioner Matthew (Matty G) announced that nunchucks would be banned effective next season. The ban now starts sooner: from Sunday's playoffs on, no racer may use a nunchuck. Steering controls only." },
+      { p: "The commissioner gave two reasons. The nunchuck's joystick is an unfair advantage, and shaking the controller for a boost is easier with one. The evidence came from the league leader. In Week 5, Gerrard (gsote) won the first five cups of the night, one of them a perfect 60. Then the nunchuck was taken away for the last cup, and Gerrard was the last of the four league racers in each of the first two races. Gerrard won the last two races and finished second, three points behind Matthew. Afterwards, Gerrard said that had been the point." },
+      { quote: "First of all, I didn't go from first to last. I went from first to second, if you look at the standings. Secondly, I do think nunchucks should be banned. I used the nunchucks today as a way to send a message: that Kieran is a fraud and a bum, and his nunchucks need to be taken away, because he's nothing without them.", by: "Gerrard, after Week 5", audio: "gerrard-five-of-six-3.m4a" },
+      { p: "The message was for Kieran (Kieran4145). Matthew called Kieran a nunchuck noob in Week 3. Kieran answered in Week 4 with three cup wins out of three, and a defence of the controller itself." },
+      { quote: "I had to come and defend my honor, and the honor of the amazing nunchuck. I'm just going to stand by my performance and let the numbers speak for themselves. So next time you think about calling me a nunchuck noob, why don't you look at that 57 points on the board.", by: "Kieran, after Week 4", audio: "kieran-answers-the-haters-2.m4a" },
+      { p: "Kieran's numbers are strong. Kieran won 5 of the 7 cups Kieran raced, and Kieran is the only racer in the league with a winning record against Gerrard: 3-2 in the cups they've raced together. Sunday will show how much of that was the nunchuck. It will also be Kieran's first night of racing since Week 4." },
+      { p: "There is a catch. The commissioner who wrote the ban is also Kieran's semifinal opponent. Kieran is the second seed and Matthew the third. All four semifinalists race the same cup, and whichever of Kieran and Matthew scores more goes to the final. Kieran leads Matthew 4-1 this season, 205 points to 161. In Week 5 Kieran called for Matthew to be impeached as commissioner. Matthew answered at the time." },
+      { quote: "Kieran's got his own investigation that he should be looking at. He's only been scoring with things that are going to end up with an asterisk on his record. So it doesn't really matter what he has to say. He should deal with that himself first.", by: "Matthew, after Week 5", audio: "commissioner-bans-nunchucks-6.m4a" },
+      { p: "The ban covers Matthew and Gerrard too. If Kieran has a reply, it will come on Sunday." },
+    ],
+  },
+  {
+    slug: "gerrard-the-favourite",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · The favourite",
+    headline: "Gerrard is the heavy favourite, and two racers have Gerrard's number",
+    dek: "17 cup wins from 22 and both of the league's 60s. Gerrard didn't win five cups this season, and Kieran or Matthew won all five.",
+    byline: "NKL News Desk",
+    picture: { character: "Luigi" },
+    racers: ["gsote", "Kieran4145", "Matty G"],
+    body: [
+      { p: "Gerrard (gsote) is the top seed for Sunday and the clear favourite. Gerrard won 17 of the 22 cups Gerrard raced this season (three of them shared), including both of the league's 60-point cups, and averaged 46.6 points a cup. In the cups the league has race-by-race results for, Gerrard won 33 races, more than twice as many as the next racer, Matthew, with 16. Gerrard finished the regular season on a 522 rating, 73 ahead of Kieran." },
+      { p: "Against most of the field it hasn't been close. Gerrard is 16-3-2 against Matthew and 18-3-1 against Alicia. Gerrard is also unbeaten against the other two play-in racers: 6-0 against Lucas and 7-0 against Jake. One of those three play-in racers will face Gerrard in the semifinal." },
+      { p: "There is a pattern in the cups Gerrard didn't win. There were five of them, and Kieran or Matthew won every one." },
+      { p: "Kieran (Kieran4145) won three: the first two cups of the season, with 55 and 51, when Gerrard was third both times, and Week 4's last cup, where Kieran scored 57 to Gerrard's 31. Kieran is the only racer in the league with a winning record against Gerrard, 3-2, and has outscored Gerrard 214 to 184 in the cups they've raced together." },
+      { p: "Matthew (Matty G) won the other two: Week 3's third cup, 57 to 46, and the last cup of the regular season, 49 to 46. Matthew also finished ahead of Gerrard in Week 4's last cup, behind Kieran, 36 to 31, and was level with Gerrard at the top of two Week 2 cups. Gerrard leads Matthew overall, but the last cup they raced went to Matthew." },
+      { p: "Gerrard hasn't sounded worried. After Week 3:" },
+      { quote: "I think it'll just work itself out. Kieran's okay, but I think he's a bit of a fraud. I'm not worried at all.", by: "Gerrard, after Week 3" },
+      { p: "Matthew had a warning for Gerrard after Week 5. Matthew finished the season third, not second, once all of Week 4's cups were entered." },
+      { quote: "I'd like Gerrard to take a look at the standings. He's number one for now, but that's just with the current scoring system. I'm sure when Season 1 comes around we're going to see a different way of scoring, and he should watch his back. I'm not far behind him in second place, and it sounds like he's a little bit scared.", by: "Matthew, after Week 5", audio: "commissioner-bans-nunchucks-4.m4a" },
+      { p: "Sunday's format doesn't protect the favourite. Every round is a single cup, so one bad cup ends a season, and Gerrard's 31 in Week 4 would have been enough to end it. If the seeds hold, Gerrard's final will be against Kieran or Matthew, the two racers who won every cup Gerrard didn't. It will also be on steering controls. The last time Gerrard raced without a nunchuck, in Week 5's last cup, Matthew won." },
+    ],
+  },
+  {
+    slug: "play-in-preview",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · Play-in",
+    headline: "Three racers, one cup, one wild card: the play-in",
+    dek: "Lucas, Alicia and Jake race one cup on Sunday for the last playoff spot. The winner faces Gerrard.",
+    byline: "NKL News Desk",
+    picture: { track: "Mushroom Gorge" },
+    racers: ["Grech9", "licia", "JJ Siwa"],
+    body: [
+      { p: "Sunday starts with the play-in. Lucas (Grech9), Alicia (licia) and Jake (JJ Siwa) finished fourth to sixth in the standings, and they race one cup together for the fourth and last playoff spot. The highest score takes it, and a tie for the top goes to a single-race runoff. The winner goes straight into the semifinal against Gerrard, and the final is the same night. Every round is one cup, and everyone races on steering controls under the commissioner's new nunchuck ban. The tracks haven't been picked yet." },
+      { p: "Lucas is the top seed in the play-in, on a 376 rating, after one night in the league. All six of Lucas's cups came in Week 5. Lucas scored between 26 and 45 in every one, finished second three times and won three races, but hasn't won a cup yet." },
+      { quote: "It was not a wake-up call, because I like to be the underdog in these situations. I know I'm going to be first, and I know I'm going to come home with the Mushroom Cup once this is all said and done.", by: "Lucas, after Week 5", audio: "lucas-no-practice-round-2.m4a" },
+      { p: "Alicia, on 363, has raced more cups than anyone in the league: 23. That includes a share of one cup win, Week 1's 33-all with Gerrard. Alicia's best score, 49, came twice, the second time in Week 5. Alicia is also the only play-in racer who has beaten Gerrard, which Alicia has done three times. Alicia's Week 5 was the most up-and-down in the field, from 13 to 49. Alicia asks the questions after every league night. On Sunday Alicia may have to answer some." },
+      { p: "Lucas and Alicia couldn't be closer. In Week 5's six cups, each finished ahead of the other three times, and Alicia leads on points by five, 211 to 206." },
+      { p: "Jake, on 351, hasn't raced since Week 4, when Jake was third in all three cups Jake raced (sharing third in one). Jake's best is 40, two points behind Gerrard in Week 2's first cup. Alicia leads Jake 4-3-1 in their eight cups together. Jake and Lucas have never raced the same cup. After Week 4, Jake had a word for the nunchuck crowd:" },
+      { quote: "Y'all can act as nonchalant as you want: \"Oh, this is my first time using nunchucks.\" The numbers speak for themselves. I'm rising. I'm rising.", by: "Jake, after Week 4", audio: "baby-peach-tiebreak-5.m4a" },
+      { p: "Whoever wins gets Gerrard: 6-0 against Lucas, 18-3-1 against Alicia and 7-0 against Jake." },
+    ],
+  },
   {
     slug: "gerrard-five-of-six",
     date: "2026-12-06",
@@ -207,6 +283,11 @@ export const NEWS = [
     ],
   },
 ];
+
+// What a story's week is called: "Week 5", or its edition ("Playoffs").
+export function weekName(s) {
+  return s.edition || `Week ${s.week}`;
+}
 
 export function storyBySlug(slug) {
   return NEWS.find((s) => s.slug === slug) || null;
