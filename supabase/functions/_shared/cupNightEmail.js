@@ -145,23 +145,125 @@ ${notes ? `<p style="margin:0 0 6px;white-space:pre-line"><b>Notes:</b> ${esc(no
   return { to: row.email, from: cfg.from, subject, text, html, headers, attachments };
 }
 
-// SMTP (e.g. smtp.gmail.com on port 465 with an app password). createTransport is nodemailer's, passed in so
-// this file stays import-free. SMTP has no idempotency key: the key goes in a header for tracing only.
-export function smtpDeliver(cfg, createTransport) {
-  let transport = null;
-  return async function deliver(msg, key) {
-    if (!transport) {
-      transport = createTransport({
-        host: cfg.smtp.host, port: cfg.smtp.port, secure: cfg.smtp.port === 465,
-        auth: { user: cfg.smtp.user, pass: cfg.smtp.pass },
-      });
+// ---- SMTP, with no dependencies (the Supabase dashboard can't bundle nodemailer) ----
+// Implicit TLS on port 465 (Supabase Edge Functions can't use 587 or 25), AUTH LOGIN, one message per
+// connection. `connect({ hostname, port })` opens the TLS socket: Deno.connectTls in the Edge Function, a fake
+// in the tests. A socket is anything with read(Uint8Array) -> bytes read or null, write(Uint8Array) and close().
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function b64(s) {
+  const bytes = typeof s === "string" ? enc.encode(s) : s;
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+const wrap76 = (s) => s.replace(/.{1,76}/g, "$&\r\n").replace(/\r\n$/, "");
+
+// A header value: plain if it's printable ASCII, else RFC 2047 UTF-8 base64.
+function headerText(s) {
+  const v = String(s).replace(/[\r\n]+/g, " ");
+  return /^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`;
+}
+
+function addressHeader(s) {
+  const a = parseAddress(s);
+  return a.name ? `${headerText(a.name).includes("=?") ? headerText(a.name) : `"${a.name.replace(/["\\]/g, "")}"`} <${a.email}>` : a.email;
+}
+
+// The whole message as SMTP DATA: text and HTML as alternatives, plus any attachments (the .ics invite).
+export function mimeMessage(msg, { now = new Date(), id = `${Date.now()}.${Math.random().toString(36).slice(2)}` } = {}) {
+  const from = parseAddress(msg.from);
+  const domain = (from.email.split("@")[1] || "localhost").replace(/[^a-z0-9.-]/gi, "");
+  const alt = `alt-${id}`, mixed = `mix-${id}`;
+  const part = (type, body) => [`Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", wrap76(b64(body))].join("\r\n");
+  const alternative = [
+    `--${alt}`, part("text/plain", msg.text || ""),
+    `--${alt}`, part("text/html", msg.html || ""),
+    `--${alt}--`,
+  ].join("\r\n");
+  const head = [
+    `From: ${addressHeader(msg.from)}`,
+    `To: ${msg.to}`,
+    `Subject: ${headerText(msg.subject || "")}`,
+    `Date: ${now.toUTCString().replace("GMT", "+0000")}`,
+    `Message-ID: <${id}@${domain}>`,
+    "MIME-Version: 1.0",
+    ...Object.entries(msg.headers || {}).map(([k, v]) => `${k}: ${String(v).replace(/[\r\n]+/g, " ")}`),
+  ];
+  const atts = msg.attachments || [];
+  if (!atts.length) return [...head, `Content-Type: multipart/alternative; boundary="${alt}"`, "", alternative].join("\r\n");
+  return [
+    ...head, `Content-Type: multipart/mixed; boundary="${mixed}"`, "",
+    `--${mixed}`, `Content-Type: multipart/alternative; boundary="${alt}"`, "", alternative,
+    ...atts.flatMap((a) => [
+      `--${mixed}`,
+      `Content-Type: ${a.contentType || "application/octet-stream"}; name="${a.filename}"`,
+      `Content-Disposition: attachment; filename="${a.filename}"`,
+      "Content-Transfer-Encoding: base64", "", wrap76(b64(a.content)),
+    ]),
+    `--${mixed}--`,
+  ].join("\r\n");
+}
+
+// Reads one SMTP reply (all its lines) from the socket.
+function replyReader(sock) {
+  let buf = "";
+  const chunk = new Uint8Array(4096);
+  return async function reply() {
+    for (;;) {
+      const lines = buf.split("\r\n");
+      for (let i = 0; i < lines.length - 1; i++) {
+        if (/^\d{3}(?: |$)/.test(lines[i])) {
+          const text = lines.slice(0, i + 1).join("\n");
+          buf = lines.slice(i + 1).join("\r\n");
+          return { code: Number(lines[i].slice(0, 3)), text };
+        }
+      }
+      const n = await sock.read(chunk);
+      if (n === null || n === 0) throw new Error(`SMTP connection closed${buf ? `: ${buf.slice(0, 200)}` : ""}`);
+      buf += dec.decode(chunk.subarray(0, n), { stream: true });
     }
-    await transport.sendMail({
-      from: msg.from, to: msg.to, subject: msg.subject, text: msg.text, html: msg.html,
-      headers: { ...msg.headers, "X-Entity-Ref-ID": key },
-      attachments: msg.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
-    });
   };
+}
+
+export async function smtpSend(cfg, connect, msg, opts) {
+  const sock = await connect({ hostname: cfg.smtp.host, port: cfg.smtp.port });
+  const reply = replyReader(sock);
+  const write = async (s) => {
+    const bytes = enc.encode(s);
+    let off = 0;
+    while (off < bytes.length) off += await sock.write(bytes.subarray(off));
+  };
+  const step = async (cmd, ok, label = cmd) => {
+    if (cmd != null) await write(cmd + "\r\n");
+    const r = await reply();
+    if (!ok.includes(r.code)) throw new Error(`SMTP ${label.split(" ")[0]} failed: ${r.text.slice(0, 300)}`);
+    return r;
+  };
+  try {
+    await step(null, [220], "greeting");
+    await step("EHLO kart-league", [250]);
+    await step("AUTH LOGIN", [334]);
+    await step(b64(cfg.smtp.user), [334], "AUTH user");
+    await step(b64(cfg.smtp.pass), [235], "AUTH password");
+    await step(`MAIL FROM:<${parseAddress(msg.from).email}>`, [250]);
+    await step(`RCPT TO:<${msg.to}>`, [250, 251]);
+    await step("DATA", [354]);
+    // Dot-stuffing: a line starting with "." gets a second one.
+    const data = mimeMessage(msg, opts).replace(/(^|\r\n)\./g, "$1..");
+    await step(`${data}\r\n.`, [250], "DATA body");
+    await write("QUIT\r\n");
+  } finally {
+    try { sock.close(); } catch { /* already closed */ }
+  }
+}
+
+// The provider call for processBatch. SMTP has no idempotency key; it goes in a header for tracing only.
+export function smtpDeliver(cfg, connect) {
+  return (msg, key) => smtpSend(cfg, connect, { ...msg, headers: { ...msg.headers, "X-Entity-Ref-ID": key } });
 }
 
 export function idempotencyKey(row) {

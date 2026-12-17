@@ -11,7 +11,8 @@
     "email:preview": "node scripts/email-preview.mjs",
     "backlog": "vite-node scripts/read-backlog.mjs --",
     "strip-gps": "node scripts/strip-gps.mjs",
-    "news-og": "node scripts/news-og.mjs"
+    "news-og": "node scripts/news-og.mjs",
+    "functions:bundle": "for f in send-emails unsubscribe; do esbuild supabase/functions/$f/index.ts --bundle --format=esm --platform=neutral --target=es2022 --external:'npm:*' --legal-comments=none --log-level=warning --outfile=supabase/.bundles/$f.ts && sed -i '' -e '/^\\/\\/ supabase\\/functions\\//d' supabase/.bundles/$f.ts; done"
   },
   "dependencies": {
     "@emotion/react": "^11.13.3",

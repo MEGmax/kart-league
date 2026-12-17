@@ -8,4 +8,5 @@ dist/
 .env
 email-previews/
 supabase/.temp/
+supabase/.bundles/
 data/**/backlog-import.json
