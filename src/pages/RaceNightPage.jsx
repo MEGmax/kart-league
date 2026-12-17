@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useNavigate } from "react-router-dom";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
@@ -7,8 +7,6 @@ import Stack from "@mui/material/Stack";
 import Button from "@mui/material/Button";
 import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
-import TextField from "@mui/material/TextField";
-import MenuItem from "@mui/material/MenuItem";
 import CircularProgress from "@mui/material/CircularProgress";
 import Table from "@mui/material/Table";
 import TableHead from "@mui/material/TableHead";
@@ -20,7 +18,7 @@ import { useLeagueData } from "../context/LeagueDataContext";
 import { useAuth } from "../context/AuthContext";
 import { useFlash } from "../context/FlashContext";
 import { liveCups } from "../lib/standings";
-import { CHARACTERS, RACE_POINTS, fmtDate, ord } from "../lib/constants";
+import { fmtDate } from "../lib/constants";
 import { sb, q, dbErr } from "../lib/supabaseClient";
 import { prepImage, PHOTO_FORMAT_ERROR } from "../lib/photos";
 import { getApiKey, readResultsPhoto, ReadError } from "../lib/readPhoto";
@@ -34,179 +32,12 @@ import { colors } from "../theme";
 import { PageTitle, PlayerDot } from "../components/PageBits";
 import CupIcon from "../components/CupIcon";
 import CharacterFace from "../components/CharacterFace";
-import PlaceBadge from "../components/PlaceBadge";
 import TrackVote from "../components/TrackVote";
-import TrackImage from "../components/TrackImage";
-import RatingPreview from "../components/RatingPreview";
-
-// One row per racer who has entered anything for this cup, best total first.
-function liveRows(races, cupId) {
-  const rs = races.filter((r) => r.cupId === cupId);
-  const ids = [...new Set(rs.map((r) => r.playerId))];
-  return ids
-    .map((pid) => {
-      const mine = rs.filter((r) => r.playerId === pid);
-      return { pid, total: mine.reduce((a, r) => a + r.points, 0), races: mine };
-    })
-    .sort((a, b) => b.total - a.total);
-}
-
-function lastCharFor(races, pid) {
-  if (!pid) return "";
-  const rs = races.filter((r) => r.playerId === pid && r.character).sort((a, b) => b.enteredAt - a.enteredAt);
-  return rs[0] ? rs[0].character : "";
-}
-
-// draft ({ pos, ch }, or null for the saved values) lives in LiveCup so the rating preview can see every race's
-// pick. After a save it's kept, marked saved, until the reloaded results agree, so nothing flicks back meanwhile.
-function RaceCard({ cup, n, forId, forOther, existing, defaultChar, draft, setDraft, preview }) {
-  const flash = useFlash();
-  const { reload } = useLeagueData();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const pos = draft ? draft.pos : existing ? existing.position : "";
-  const ch = draft ? draft.ch : existing ? existing.character : defaultChar;
-  const who = forOther ? forId : null;
-
-  const savedPos = existing ? String(existing.position) : "";
-  useEffect(() => {
-    if (draft && draft.saved && String(draft.pos) === savedPos) setDraft(null);
-  }, [draft, savedPos, setDraft]);
-
-  function edit(patch) {
-    setDraft({ pos, ch, ...patch });
-  }
-
-  async function run(call, msg, expect) {
-    setBusy(true); setError("");
-    try {
-      await q(call);
-      setDraft({ ...expect, saved: true });
-      flash(msg);
-      reload();
-    } catch (e) {
-      setError(dbErr(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function save() {
-    if (!pos) { setError(`Pick the finishing position for race ${n} first.`); return; }
-    run(sb.rpc("enter_race", { p_cup: cup.id, p_race: n, p_position: Number(pos), p_character: ch || "", p_player: who }), `Race ${n} saved`, { pos, ch });
-  }
-
-  function clear() {
-    run(sb.rpc("clear_race", { p_cup: cup.id, p_race: n, p_player: who }), `Race ${n} cleared`, { pos: "", ch });
-  }
-
-  return (
-    <Box sx={{ display: "grid", gap: 1.5, alignContent: "start" }}>
-      <TrackImage track={cup.maps[n - 1] || `Track ${n}`} label caption={`Race ${n}`} />
-      <Box sx={{ display: "flex", justifyContent: "center" }}>
-        <CharacterFace name={ch} size={64} />
-      </Box>
-      <TextField select size="small" label="Finish" value={pos} onChange={(e) => edit({ pos: e.target.value })}>
-        <MenuItem value="">—</MenuItem>
-        {RACE_POINTS.map((pts, i) => (
-          <MenuItem key={i + 1} value={i + 1}>{i + 1}{ord(i + 1)} · {pts} pts</MenuItem>
-        ))}
-      </TextField>
-      {preview}
-      <TextField select size="small" label="Character" value={ch || ""} onChange={(e) => edit({ ch: e.target.value })}>
-        <MenuItem value="">—</MenuItem>
-        {CHARACTERS.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-      </TextField>
-      <Stack direction="row" spacing={1} alignItems="center" useFlexGap sx={{ flexWrap: "wrap" }}>
-        <Button size="small" variant="contained" disabled={busy} onClick={save}>{existing ? "Update" : "Save"}</Button>
-        {existing && (
-          <>
-            <Typography variant="body2" sx={{ color: colors.good }}>
-              {existing.position}{ord(existing.position)} · {existing.points} pts
-            </Typography>
-            <Button size="small" disabled={busy} onClick={clear}>Clear</Button>
-          </>
-        )}
-      </Stack>
-      {error && <Alert severity="error">{error}</Alert>}
-    </Box>
-  );
-}
-
-function LiveTotals({ cup, rows, playerById }) {
-  const rs = rows.flatMap((r) => r.races);
-  const clash = {};
-  rs.forEach((r) => { const k = `${r.race}|${r.position}`; clash[k] = (clash[k] || 0) + 1; });
-  const clashes = Object.keys(clash).filter((k) => clash[k] > 1);
-
-  return (
-    <Box>
-      <Stack direction="row" alignItems="baseline" spacing={1.25} sx={{ mb: 0.5 }}>
-        <Typography component="h3" sx={{ fontWeight: 700, fontSize: "1.125rem" }}>Live totals</Typography>
-        <Typography sx={{ color: colors.muted }}>{rows.length} racer{rows.length === 1 ? "" : "s"} entered</Typography>
-      </Stack>
-      {!rows.length ? (
-        <Typography variant="body2" sx={{ color: colors.muted }}>Nobody has entered a result yet.</Typography>
-      ) : (
-        <>
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Racer</TableCell>
-                  {[1, 2, 3, 4].map((n) => <TableCell key={n} align="center" title={cup.maps[n - 1] || ""}>R{n}</TableCell>)}
-                  <TableCell align="right">Total</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row) => {
-                  const p = playerById(row.pid);
-                  return (
-                    <TableRow key={row.pid}>
-                      <TableCell>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <PlayerDot player={p} />
-                          <span>{p ? p.name : "?"}</span>
-                        </Stack>
-                      </TableCell>
-                      {[1, 2, 3, 4].map((n) => {
-                        const x = row.races.find((r) => r.race === n);
-                        if (!x) return <TableCell key={n} align="center" sx={{ color: colors.muted }}>–</TableCell>;
-                        const bad = clash[`${n}|${x.position}`] > 1;
-                        return (
-                          <TableCell key={n} align="center" title={x.character || ""} sx={bad ? { bgcolor: "rgba(255,90,100,.18)" } : undefined}>
-                            <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="center">
-                              {x.character && <CharacterFace name={x.character} size={20} />}
-                              <PlaceBadge n={x.position} />
-                            </Stack>
-                          </TableCell>
-                        );
-                      })}
-                      <TableCell align="right" sx={{ fontWeight: 700 }}>{row.total}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          {clashes.length > 0 && (
-            <Alert severity="error" sx={{ mt: 1.5 }}>
-              {clashes.map((k) => { const [race, p] = k.split("|"); return `Race ${race}: ${clash[k]} racers entered ${p}${ord(Number(p))}`; }).join(" · ")}.
-              {" "}Someone needs to fix theirs.
-            </Alert>
-          )}
-        </>
-      )}
-    </Box>
-  );
-}
-
-// The character a racer used most in this cup (latest race wins ties), as finish_cup records it.
-function mainChar(races) {
-  const n = {}, last = {};
-  races.forEach((x) => { if (x.character) { n[x.character] = (n[x.character] || 0) + 1; last[x.character] = Math.max(last[x.character] || 0, x.race); } });
-  return Object.keys(n).sort((a, b) => n[b] - n[a] || last[b] - last[a])[0] || "";
-}
+import MyRaces from "../components/join/MyRaces";
+import ResultsTable from "../components/join/ResultsTable";
+import TrackPicker from "../components/join/TrackPicker";
+import TrackRow from "../components/join/TrackRow";
+import { liveRows, mainChar, pendingKey, settledKeys, usualChar, withPending } from "../lib/raceEntry";
 
 function FinishPanel({ cup, rows, playerById, players, onCancel }) {
   const navigate = useNavigate();
@@ -374,38 +205,62 @@ function LiveCup({ cup, state }) {
   const { user, profile, isAdmin } = useAuth();
   const flash = useFlash();
   const { reload } = useLeagueData();
-  const [entryFor, setEntryFor] = useState("me");
   const [finishing, setFinishing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [drafts, setDrafts] = useState({}); // `${playerId}|${race}` → RaceCard draft
-  const [activeRace, setActiveRace] = useState(null); // the race whose Finish picker shows the rating preview
+  const [pending, setPending] = useState({}); // picks saved but not reloaded yet (lib/raceEntry.js)
+  const [createdId, setCreatedId] = useState(null); // your player, made on your first entry
+  const [character, setCharacter] = useState(null); // your pick, until a race of yours says otherwise
+  const [trackFor, setTrackFor] = useState(null); // the race whose track an admin is changing
+  const [trackBusy, setTrackBusy] = useState(false);
 
   const playerById = (id) => state.players.find((p) => p.id === id);
   const mine = user ? state.players.find((p) => p.userId === user.id) : null;
-  const forOther = isAdmin && entryFor !== "me";
-  const forId = forOther ? entryFor : mine ? mine.id : null;
-  const rs = state.races.filter((r) => r.cupId === cup.id);
-  const rows = liveRows(state.races, cup.id);
+  const selfId = mine ? mine.id : createdId;
+  const races = useMemo(() => withPending(state.races, cup.id, pending), [state.races, cup.id, pending]);
+  const rows = liveRows(races, cup.id);
+  const myCharacter = character || usualChar(races, cup.id, selfId) || (profile && profile.favoriteCharacter) || "";
 
-  const prevInCup = forId ? rs.filter((r) => r.playerId === forId && r.character).sort((a, b) => b.race - a.race)[0] : null;
-  const defaultChar = (prevInCup && prevInCup.character) || lastCharFor(state.races, forId)
-    || (!forOther && profile && profile.favoriteCharacter) || "";
+  // Drop pending picks once the reloaded results agree with them.
+  useEffect(() => {
+    const done = settledKeys(state.races, cup.id, pending);
+    if (done.length) setPending((all) => { const next = { ...all }; done.forEach((k) => delete next[k]); return next; });
+  }, [state.races, cup.id, pending]);
 
-  // This racer's place in each race as the Finish pickers show it, unsaved picks included.
-  const existingFor = (n) => (forId ? rs.find((r) => r.playerId === forId && r.race === n) : null);
-  const places = {};
-  [1, 2, 3, 4].forEach((n) => {
-    const d = drafts[`${forId}|${n}`], ex = existingFor(n);
-    places[n] = d ? d.pos : ex ? ex.position : "";
-  });
-  // Until a picker is touched, the preview sits under the first race without a place (or race 4).
-  const previewRace = activeRace || [1, 2, 3, 4].find((n) => places[n] === "") || 4;
-  const draftSetter = (n) => (d) => {
-    setDrafts((all) => ({ ...all, [`${forId}|${n}`]: d }));
-    if (d && !d.saved) setActiveRace(n);
-  };
+  // Save (position) or clear (null) one race. self: your own entry, which members can make; otherwise an admin's.
+  async function saveRace({ pid, self, race, position, character: ch }) {
+    let who = pid;
+    if (self && !who) { who = await q(sb.rpc("my_player_id")); setCreatedId(who); }
+    const key = pendingKey(who, race);
+    setPending((all) => ({ ...all, [key]: { playerId: who, race, position, character: ch || "" } }));
+    try {
+      const p_player = self ? null : who;
+      if (position) await q(sb.rpc("enter_race", { p_cup: cup.id, p_race: race, p_position: position, p_character: ch || "", p_player }));
+      else await q(sb.rpc("clear_race", { p_cup: cup.id, p_race: race, p_player }));
+    } catch (e) {
+      setPending((all) => { const next = { ...all }; delete next[key]; return next; });
+      throw e;
+    }
+    reload();
+  }
+
+  async function changeTrack(track) {
+    const n = trackFor;
+    if (track === cup.maps[n - 1]) { setTrackFor(null); return; }
+    setTrackBusy(true);
+    try {
+      await q(sb.rpc("set_cup_track", { p_cup: cup.id, p_race: n, p_track: track }));
+      flash(`Race ${n} is now ${track}`);
+      setTrackFor(null);
+      reload();
+    } catch (e) {
+      setTrackFor(null);
+      setError(dbErr(e));
+    } finally {
+      setTrackBusy(false);
+    }
+  }
 
   async function del() {
     setBusy(true); setError("");
@@ -419,8 +274,10 @@ function LiveCup({ cup, state }) {
     }
   }
 
+  const onChangeTrack = isAdmin ? (n) => setTrackFor(n) : null;
+
   return (
-    <Box component="article" aria-label={`${cup.cup}, live`} sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 3 }}>
+    <Box component="article" aria-label={`${cup.cup}, live`} sx={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 4 }}>
       <Stack direction="row" spacing={1.5} alignItems="center">
         <CupIcon cup={cup.cup} size={48} />
         <Box>
@@ -434,41 +291,19 @@ function LiveCup({ cup, state }) {
 
       {!user && (
         <Alert severity="info" action={<Button component={RouterLink} to="/account" color="inherit" size="small">Sign in</Button>}>
-          Raced tonight? Sign in to enter your finishing position after each race.
+          Raced tonight? Sign in to enter your finishing place after each race.
         </Alert>
       )}
 
-      {user && isAdmin && (
-        <TextField select size="small" label="Entering results for" value={entryFor} onChange={(e) => { setEntryFor(e.target.value); setActiveRace(null); }} sx={{ maxWidth: 320 }}>
-          <MenuItem value="me">Me{mine ? ` (${mine.name})` : ""}</MenuItem>
-          {state.players.filter((p) => !mine || p.id !== mine.id).map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
-        </TextField>
-      )}
-
       {user ? (
-        <Box sx={{ display: "grid", columnGap: 2, rowGap: 4, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" } }}>
-          {[1, 2, 3, 4].map((n) => (
-            <RaceCard
-              key={`${forId}|${n}`}
-              cup={cup}
-              n={n}
-              forId={forId}
-              forOther={forOther}
-              existing={existingFor(n)}
-              defaultChar={defaultChar}
-              draft={drafts[`${forId}|${n}`] || null}
-              setDraft={draftSetter(n)}
-              preview={n === previewRace && forId ? <RatingPreview state={state} cup={cup} playerId={forId} places={places} /> : null}
-            />
-          ))}
-        </Box>
+        <MyRaces cup={cup} state={state} races={races} selfId={selfId} character={myCharacter} onCharacter={setCharacter}
+          onSave={(race, position, ch) => saveRace({ pid: selfId, self: true, race, position, character: ch })} onChangeTrack={onChangeTrack} />
       ) : (
-        <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" } }}>
-          {[1, 2, 3, 4].map((n) => <TrackImage key={n} track={cup.maps[n - 1] || `Track ${n}`} label caption={`Race ${n}`} />)}
-        </Box>
+        <TrackRow cup={cup} />
       )}
 
-      <LiveTotals cup={cup} rows={rows} playerById={playerById} />
+      <ResultsTable cup={cup} state={state} races={races} isAdmin={isAdmin} selfId={selfId}
+        onSave={(pid, race, position, ch) => saveRace({ pid, self: pid === selfId, race, position, character: ch })} />
 
       {isAdmin && (finishing ? (
         <FinishPanel cup={cup} rows={rows} playerById={playerById} players={state.players} onCancel={() => setFinishing(false)} />
@@ -490,6 +325,11 @@ function LiveCup({ cup, state }) {
         </Stack>
       )}
       {error && <Alert severity="error">{error}</Alert>}
+
+      {isAdmin && (
+        <TrackPicker open={trackFor != null} value={trackFor ? cup.maps[trackFor - 1] : null} busy={trackBusy}
+          title={trackFor ? `Race ${trackFor}: which track was raced?` : ""} onPick={changeTrack} onClose={() => setTrackFor(null)} />
+      )}
     </Box>
   );
 }

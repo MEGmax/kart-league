@@ -189,3 +189,28 @@ describe("seasons (v10)", () => {
     expect(r.rows).toEqual([{ season: 1 }]);
   });
 });
+
+describe("set_cup_track (v16)", () => {
+  const maps = async () => (await db.query("select maps from public.cups where id = 'c1'")).rows[0].maps;
+  beforeEach(async () => {
+    await as(db, admin, "select public.create_cup($1)", [JSON.stringify({ id: "c1", cup: "Mushroom Cup", date: "2026-11-14", maps: MUSHROOM })]);
+  });
+
+  it("lets an admin swap one race's track", async () => {
+    await as(db, admin, "select public.set_cup_track('c1', 3, '  Coconut Mall ')");
+    expect(await maps()).toEqual(["Luigi Circuit", "Moo Moo Meadows", "Coconut Mall", "Toad's Factory"]);
+  });
+
+  it("is admins only, and checks the race and track", async () => {
+    await expect(as(db, member, "select public.set_cup_track('c1', 1, 'DK Summit')")).rejects.toThrow(/Only admins/);
+    await expect(as(db, admin, "select public.set_cup_track('c1', 5, 'DK Summit')")).rejects.toThrow(/1 to 4/);
+    await expect(as(db, admin, "select public.set_cup_track('c1', 1, '  ')")).rejects.toThrow(/Pick a track/);
+    await expect(as(db, admin, "select public.set_cup_track('nope', 1, 'DK Summit')")).rejects.toThrow(/doesn't exist/);
+    expect(await maps()).toEqual(MUSHROOM);
+  });
+
+  it("keeps the lock for every other change", async () => {
+    await as(db, admin, "select public.set_cup_track('c1', 1, 'DK Summit')");
+    await expect(db.query("update public.cups set maps = $1 where id = 'c1'", [MUSHROOM])).rejects.toThrow(/locked/);
+  });
+});

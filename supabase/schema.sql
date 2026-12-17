@@ -290,11 +290,13 @@ drop trigger if exists on_auth_user_confirmed on auth.users;
 create trigger on_auth_user_confirmed after insert or update of email_confirmed_at on auth.users
   for each row execute function public.link_invited_player();
 
--- A cup's tracks are fixed once it exists.
+-- A cup's tracks are fixed once it exists, except through set_cup_track (v16: an admin fixing a track that
+-- was swapped on the night), which turns the lock off for its own transaction only.
 create or replace function public.lock_cup_maps() returns trigger
 language plpgsql as $$
 begin
-  if old.maps is distinct from new.maps and cardinality(old.maps) > 0 then
+  if old.maps is distinct from new.maps and cardinality(old.maps) > 0
+     and coalesce(current_setting('kl.maps_unlocked', true), '') <> 'on' then
     raise exception 'This cup''s tracks are locked and can''t be changed.';
   end if;
   return new;
@@ -608,6 +610,23 @@ begin
   values (p_cup->>'id', left(trim(p_cup->>'cup'), 40), (p_cup->>'date')::date, coalesce((p_cup->>'week')::int, 1),
           coalesce((p_cup->>'max')::int, 60), '[]'::jsonb, '', false, (extract(epoch from now()) * 1000)::bigint, auth.uid(),
           'racing', m, nullif(p_cup->>'template_id', ''), current_season());
+end $$;
+
+-- v16: change one race's track in a cup, when a different track was raced than the one built. Admins only.
+create or replace function public.set_cup_track(p_cup text, p_race int, p_track text) returns void
+language plpgsql security definer set search_path = public as $$
+declare m text[]; t text := left(trim(coalesce(p_track, '')), 60);
+begin
+  if not is_admin() then raise exception 'Only admins can change a cup''s tracks.'; end if;
+  select maps into m from cups where id = p_cup for update;
+  if not found then raise exception 'That cup doesn''t exist.'; end if;
+  if cardinality(m) <> 4 then raise exception 'This cup has no tracks recorded to change.'; end if;
+  if p_race not between 1 and 4 then raise exception 'Race must be 1 to 4.'; end if;
+  if t = '' then raise exception 'Pick a track.'; end if;
+  m[p_race] := t;
+  perform set_config('kl.maps_unlocked', 'on', true);
+  update cups set maps = m where id = p_cup;
+  perform set_config('kl.maps_unlocked', '', true);
 end $$;
 
 -- Your own player, created from your profile the first time you need one.
@@ -1057,11 +1076,11 @@ end $$;
 revoke execute on function public.claim_ownership, public.set_role, public.save_cup, public.reject_submission,
   public.submit_cup, public.save_settings, public.delete_my_account, public.save_players, public.approve_claim,
   public.reject_claim, public.create_cup, public.my_player_id, public.enter_race, public.clear_race, public.finish_cup,
-  public.reopen_cup, public.save_cup_night from public, anon;
+  public.reopen_cup, public.save_cup_night, public.set_cup_track from public, anon;
 grant execute on function public.claim_ownership, public.set_role, public.save_cup, public.reject_submission,
   public.submit_cup, public.save_settings, public.delete_my_account, public.save_players, public.approve_claim,
   public.reject_claim, public.create_cup, public.my_player_id, public.enter_race, public.clear_race, public.finish_cup,
-  public.reopen_cup, public.save_cup_night to authenticated;
+  public.reopen_cup, public.save_cup_night, public.set_cup_track to authenticated;
 grant execute on function public.is_admin, public.league_has_owner, public.result_unclaimed, public.race_points, public.current_season to anon, authenticated;
 
 revoke execute on function public.create_event, public.update_event, public.cancel_event, public.join_event, public.leave_event from public, anon;

@@ -1,5 +1,5 @@
-// Under the Finish picker on the Join page: the racer's rating now → where this cup would leave it, counting
-// to the new number as they pick. Display only: the numbers come from ratingPreview() and nothing is saved.
+// Under the place pad on the Join page (MyRaces): the racer's rating now → where this cup would leave it,
+// counting to the new number as they enter places. Display only: the numbers come from ratingPreview() and nothing is saved.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import { colors } from "../theme";
@@ -56,7 +56,7 @@ function nameList(names) {
 
 const visuallyHidden = { position: "absolute", width: "1px", height: "1px", overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" };
 
-// places: { [race]: place } for this racer, as the Finish pickers show them right now.
+// places: { [race]: place } for this racer, as entered (saves still on their way included).
 export default function RatingPreview({ state, cup, playerId, places }) {
   const key = JSON.stringify(places || {});
   const settled = useDebounced(key, DEBOUNCE_MS);
