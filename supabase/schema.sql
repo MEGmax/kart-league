@@ -237,6 +237,11 @@ alter table public.email_outbox drop constraint if exists email_outbox_target;
 alter table public.email_outbox add constraint email_outbox_target
   check ((kind = 'newsletter') = (newsletter is not null) and (kind = 'newsletter') = (event_id is null));
 create unique index if not exists email_outbox_newsletter on public.email_outbox (newsletter, user_id, sequence) where newsletter is not null;
+-- A personal newsletter (v19, e.g. "your season in review") carries each person's own copy on their row; an
+-- ordinary issue leaves these null and uses the newsletters row.
+alter table public.email_outbox add column if not exists subject text check (subject is null or char_length(subject) <= 200);
+alter table public.email_outbox add column if not exists html text check (html is null or char_length(html) <= 300000);
+alter table public.email_outbox add column if not exists body_text text check (body_text is null or char_length(body_text) <= 100000);
 
 -- ---- added in v5: recording a whole cup night at once ----
 -- A member's night arrives as one submission per cup, sharing a batch id so an admin reviews them together.
@@ -1089,10 +1094,10 @@ begin
   ), claimed as (
     update email_outbox o set status = 'sending', attempts = o.attempts + 1, locked_at = p_now
     from judged j where o.id = j.id and j.skip is null
-    returning o.id, o.kind, o.sequence, o.user_id, o.event_id, o.newsletter
+    returning o.id, o.kind, o.sequence, o.user_id, o.event_id, o.newsletter, o.subject as own_subject, o.html as own_html, o.body_text as own_text
   )
   select c.id, c.kind, c.sequence, u.email::text, p.display_name, t.token, e.id, e.starts_at, e.cups, e.notes, league_timezone(),
-         n.slug, n.subject, n.html, n.text
+         n.slug, coalesce(c.own_subject, n.subject), coalesce(c.own_html, n.html), coalesce(c.own_text, n.text)
   from claimed c
   left join events e on e.id = c.event_id
   left join newsletters n on n.slug = c.newsletter
@@ -1364,7 +1369,7 @@ $$;
 revoke execute on function public.record_story_view, public.story_views from public;
 grant execute on function public.record_story_view, public.story_views to anon, authenticated;
 
--- ============ v18: sending the league newsletter ============
+-- ============ v18: sending the league newsletter (v19: personal issues) ============
 -- An admin sends an issue from the Admin page: the site renders it (src/lib/newsletters.js) and passes the
 -- subject, html and text here. With p_test it goes to the admin alone, as often as they like, and the issue
 -- can still change; otherwise it's queued once for every confirmed member with the newsletter on, and the
@@ -1403,6 +1408,51 @@ begin
   return n;
 end $$;
 
+-- A personal issue (v19): the site builds every racer's own copy and sends them all here as
+-- p_copies = [{ user_id, subject, html, text }]. Each is queued for its person if they're a confirmed member
+-- with the newsletter on; others are dropped. With p_test, the first copy goes to the admin alone (to see
+-- someone's copy before sending). Like send_newsletter, the real send happens once.
+create or replace function public.send_personal_newsletter(p_slug text, p_subject text, p_copies jsonb, p_test boolean default false)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  s text := btrim(coalesce(p_slug, ''));
+  sent timestamptz;
+  c jsonb;
+  n int;
+begin
+  if not is_admin() then raise exception 'Only admins can send the newsletter.'; end if;
+  if s !~ '^[a-z0-9-]{1,120}$' then raise exception 'That newsletter doesn''t exist.'; end if;
+  if jsonb_typeof(p_copies) is distinct from 'array' or jsonb_array_length(p_copies) = 0 then raise exception 'There''s nobody to send it to.'; end if;
+  if jsonb_array_length(p_copies) > 500 then raise exception 'Too many copies.'; end if;
+  for c in select * from jsonb_array_elements(p_copies) loop
+    if btrim(coalesce(c->>'subject', '')) = '' or btrim(coalesce(c->>'html', '')) = '' then raise exception 'A copy of the newsletter is empty.'; end if;
+  end loop;
+  select sent_at into sent from newsletters where slug = s;
+  if sent is not null and not p_test then raise exception 'This newsletter has already been sent.'; end if;
+  insert into newsletters (slug, subject, html, text) values (s, coalesce(nullif(btrim(p_subject), ''), 'Newsletter'), '(a personal copy for each member)', '')
+  on conflict (slug) do update set subject = excluded.subject, updated_at = now() where newsletters.sent_at is null;
+
+  if p_test then
+    c := p_copies->0;
+    insert into email_outbox (user_id, kind, sequence, newsletter, subject, html, body_text)
+    select auth.uid(), 'newsletter', coalesce(max(o.sequence), 0) + 1, s, c->>'subject', c->>'html', coalesce(c->>'text', '')
+    from email_outbox o where o.newsletter = s and o.user_id = auth.uid();
+    return 1;
+  end if;
+
+  insert into email_outbox (user_id, kind, sequence, newsletter, subject, html, body_text)
+  select p.id, 'newsletter', 0, s, x->>'subject', x->>'html', coalesce(x->>'text', '')
+  from jsonb_array_elements(p_copies) x
+  join profiles p on p.id::text = x->>'user_id'
+  join auth.users u on u.id = p.id
+  where p.email_newsletter and u.email_confirmed_at is not null and coalesce(u.email, '') <> ''
+  on conflict (newsletter, user_id, sequence) where newsletter is not null do nothing;
+  get diagnostics n = row_count;
+  update newsletters set sent_at = now(), sent_by = auth.uid(), recipients = n where slug = s;
+  return n;
+end $$;
+
 -- For the Admin page: how many members get the newsletter, and each sent issue's delivery so far.
 create or replace function public.newsletter_audience() returns int
 language sql stable security definer set search_path = public as $$
@@ -1424,8 +1474,8 @@ language sql stable security definer set search_path = public as $$
   group by n.slug, n.sent_at, n.recipients;
 $$;
 
-revoke execute on function public.send_newsletter, public.newsletter_audience, public.newsletter_status from public, anon;
-grant execute on function public.send_newsletter, public.newsletter_audience, public.newsletter_status to authenticated;
+revoke execute on function public.send_newsletter, public.send_personal_newsletter, public.newsletter_audience, public.newsletter_status from public, anon;
+grant execute on function public.send_newsletter, public.send_personal_newsletter, public.newsletter_audience, public.newsletter_status to authenticated;
 
 -- ============ what signed-out visitors can see ============
 -- Exactly what the public pages show: no account ids, no emails, no RSVPs, no photos, and never a write.

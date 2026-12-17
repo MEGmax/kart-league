@@ -90,3 +90,39 @@ describe("the newsletter", () => {
     expect((await db.query("select email_newsletter from public.profiles where id = $1", [ben])).rows[0].email_newsletter).toBe(false);
   });
 });
+
+describe("a personal newsletter (v19)", () => {
+  const copy = (uid, who) => ({ user_id: uid, subject: `${who}, your Season 1 in review`, html: `<p>${who}'s season</p><a href="{{unsubscribe}}">u</a>`, text: `${who}'s season` });
+  const sendP = async (who, copies, test = false) =>
+    (await as(db, who, "select public.send_personal_newsletter('season-1-review', 'Your Season 1 in review', $1, $2) as n", [JSON.stringify(copies), test])).rows[0].n;
+
+  it("queues each member their own copy, once, and the sender gets each one", async () => {
+    await db.query("update public.profiles set email_newsletter = false where id = $1", [cy]);
+    expect(await sendP(admin, [copy(admin, "Ada"), copy(ben, "Ben"), copy(cy, "Cy")])).toBe(2);
+    await expect(sendP(admin, [copy(ben, "Ben")])).rejects.toThrow(/already been sent/);
+    const rows = await claim();
+    expect(rows.map((r) => [r.email, r.subject, r.body_text]).sort()).toEqual([
+      ["ada@test.dev", "Ada, your Season 1 in review", "Ada's season"],
+      ["ben@test.dev", "Ben, your Season 1 in review", "Ben's season"],
+    ]);
+  });
+
+  it("sends a test of anyone's copy to the admin alone", async () => {
+    expect(await sendP(admin, [copy(ben, "Ben")], true)).toBe(1);
+    const [row] = await claim();
+    expect([row.email, row.subject]).toEqual(["ada@test.dev", "Ben, your Season 1 in review"]);
+    expect((await db.query("select sent_at from public.newsletters")).rows[0].sent_at).toBeNull();
+  });
+
+  it("is admins only, and refuses empty copies", async () => {
+    await expect(sendP(ben, [copy(ben, "Ben")])).rejects.toThrow(/Only admins/);
+    await expect(sendP(admin, [])).rejects.toThrow(/nobody/);
+    await expect(sendP(admin, [{ user_id: ben, subject: "", html: "" }])).rejects.toThrow(/empty/);
+  });
+
+  it("leaves an ordinary issue's emails using the issue's own text", async () => {
+    await send(admin);
+    const rows = await claim();
+    expect(rows.every((r) => r.subject === "Playoff Sunday" && r.body_text === "Hi {{name}}")).toBe(true);
+  });
+});

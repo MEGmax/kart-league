@@ -13,6 +13,10 @@
 //   { list: [{ title, p }] }                 numbered steps
 //   { stories: [slug, ...] }                 League news stories as cards (picture, headline, dek, link)
 //   { button: { label, path } }              a call to action; path is a site route like "#/playoffs"
+//   { stats: [{ value, label, note }] }      big numbers, three to a row
+// A personal issue (personal: "season-review", with a season) has no blocks of its own: every member gets
+// their own copy, built from their season when it's sent (src/lib/seasonReview.js, send_personal_newsletter).
+//   { facts: [[label, value], ...] }         label-and-value rows
 // {{name}} in a paragraph is the reader's display name (the sender fills it in).
 import { NEWS } from "./news.js";
 
@@ -20,6 +24,17 @@ import { NEWS } from "./news.js";
 export const PUBLIC_SITE = "https://megmax.github.io/kart-league/";
 
 export const NEWSLETTERS = [
+  {
+    slug: "season-1-review",
+    personal: "season-review",
+    season: 1,
+    date: "2026-12-17",
+    subject: "Your Season 1 in review",
+    preheader: "Your numbers, your headlines and what you said: your Season 1 in one email.",
+    kicker: "Season 1 · Your season in review",
+    title: "Your season in review",
+    blocks: [],
+  },
   {
     slug: "season-1-playoffs",
     date: "2026-12-17",
@@ -35,12 +50,12 @@ export const NEWSLETTERS = [
         table: {
           head: ["Seed", "Racer", "Rating", "Cup wins"],
           rows: [
-            ["1", "Gerrard (gsote)", "524", "17 of 22"],
-            ["2", "Kieran (Kieran4145)", "445", "5 of 7"],
+            ["1", "Gerrard (gsote)", "522", "17 of 22"],
+            ["2", "Kieran (Kieran4145)", "449", "5 of 7"],
             ["3", "Matthew (Matty G)", "412", "4 of 22"],
-            ["Play-in", "Lucas (Grech9)", "382", "0 of 6"],
-            ["Play-in", "Alicia (licia)", "365", "1 of 23"],
-            ["Play-in", "Jake (JJ Siwa)", "354", "0 of 9"],
+            ["Play-in", "Lucas (Grech9)", "376", "0 of 6"],
+            ["Play-in", "Alicia (licia)", "363", "1 of 23"],
+            ["Play-in", "Jake (JJ Siwa)", "351", "0 of 9"],
           ],
         },
       },
@@ -115,6 +130,20 @@ function blockHtml(b, site) {
     const cards = b.stories.map((slug) => NEWS.find((s) => s.slug === slug)).filter(Boolean).map((s) => storyCard(s, site)).join("");
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px">${cards}</table>`;
   }
+  if (b.stats) {
+    const cell = (x) => x ? `<td valign="top" width="33%" style="padding:12px 10px;background:#F5F6FB;border-radius:8px">
+<p style="margin:0;font-size:26px;line-height:1.1;font-weight:800;color:${C.navy}">${esc(x.value)}</p>
+<p style="margin:4px 0 0;font-size:13px;font-weight:700;color:${C.ink}">${esc(x.label)}</p>
+${x.note ? `<p style="margin:2px 0 0;font-size:12px;color:${C.muted}">${esc(x.note)}</p>` : ""}</td>` : `<td width="33%"></td>`;
+    const rows = [];
+    for (let i = 0; i < b.stats.length; i += 3) rows.push(b.stats.slice(i, i + 3));
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin:0 -6px 14px;border-collapse:separate">${rows.map((r) => `<tr>${[0, 1, 2].map((i) => cell(r[i])).join("")}</tr>`).join("")}</table>`;
+  }
+  if (b.facts) {
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border-collapse:collapse">${b.facts.map(([k, v]) => `<tr>
+<td valign="top" width="40%" style="padding:9px 8px 9px 0;font-size:14px;color:${C.muted};border-bottom:1px solid ${C.line}">${esc(k)}</td>
+<td valign="top" style="padding:9px 0;font-size:15px;font-weight:700;border-bottom:1px solid ${C.line}">${esc(v)}</td></tr>`).join("")}</table>`;
+  }
   if (b.button) {
     return `<p style="margin:20px 0 8px"><a href="${esc(site + b.button.path)}" style="display:inline-block;background:${C.gold};color:${C.goldInk};font-weight:700;font-size:16px;text-decoration:none;padding:13px 22px;border-radius:999px">${esc(b.button.label)}</a></p>`;
   }
@@ -131,17 +160,19 @@ function blockText(b, site) {
     return b.stories.map((slug) => NEWS.find((s) => s.slug === slug)).filter(Boolean)
       .map((s) => `* ${s.headline}\n  ${s.dek}\n  ${site}news/${s.slug}/`).join("\n\n");
   }
+  if (b.stats) return b.stats.map((x) => `${x.label}: ${x.value}${x.note ? ` (${x.note})` : ""}`).join("\n");
+  if (b.facts) return b.facts.map(([k, v]) => `${k}: ${v}`).join("\n");
   if (b.button) return `${b.button.label}: ${site}${b.button.path}`;
   return "";
 }
 
 // Renders an issue: { subject, html, text }. For the email (the default), {{name}} and {{unsubscribe}} are
 // left for the sender to fill in per person; with web: true (the site's #/newsletter page) they're filled
-// with "racer" and a link to the account page.
-export function newsletterEmail(issue, { leagueName = "National Kart League", site = PUBLIC_SITE, web = false } = {}) {
+// with webName (default "racer") and a link to the account page.
+export function newsletterEmail(issue, { leagueName = "National Kart League", site = PUBLIC_SITE, web = false, webName = "racer" } = {}) {
   const view = `${site}${newsletterPath(issue.slug)}`;
   const unsub = web ? `${site}#/account` : "{{unsubscribe}}";
-  const fillName = (s) => (web ? s.split("{{name}}").join("racer") : s);
+  const fillName = (s) => (web ? s.split("{{name}}").join(esc(webName)) : s);
   const body = issue.blocks.map((b) => blockHtml(b, site)).join("\n");
   const logo = `${site}brand/nkl-round.png`;
   const stripe = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
