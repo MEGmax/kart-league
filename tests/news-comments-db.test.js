@@ -186,3 +186,52 @@ describe("pictures, GIFs and who voted (v20)", () => {
     expect(d.voters.map((v) => [v.user_id === cy, v.value])).toEqual([[true, 1]]);
   });
 });
+
+describe("an email when you're tagged (v21)", () => {
+  const postT = async (who, body, title = "Gerrard goes perfect", parent = null) =>
+    (await as(db, who, "select public.post_comment('s', $1, $2, '[]'::jsonb, $3) as id", [body, parent, title])).rows[0].id;
+  const claim = async () => (await as(db, "service", "select * from public.claim_emails(50)")).rows;
+  const outbox = async () => (await db.query("select user_id, kind, status, last_error from public.email_outbox where kind = 'mention' order by id")).rows;
+
+  it("emails each person tagged, once, with who wrote what on which story", async () => {
+    const id = await postT(ben, `${tag("Ada", admin)} and ${tag("Cy", cy)} look at this ${tag("Ada", admin)}`);
+    const rows = await claim();
+    expect(rows.map((r) => r.email).sort()).toEqual(["ada@test.dev", "cy@test.dev"]);
+    expect(rows[0]).toMatchObject({ kind: "mention", comment_id: id, story: "s", story_title: "Gerrard goes perfect",
+      comment_text: "@Ada and @Cy look at this @Ada", comment_author: "Ben", comment_pictures: 0 });
+    expect(rows[0].unsubscribe_token).toBeTruthy();
+  });
+
+  it("doesn't email you for tagging yourself, or anyone who turned it off", async () => {
+    await db.query("update public.profiles set email_mentions = false where id = $1", [cy]);
+    await postT(ben, `${tag("Ben", ben)} ${tag("Cy", cy)} ${tag("Ada", admin)}`);
+    expect((await outbox()).map((r) => r.user_id)).toEqual([admin]);
+  });
+
+  it("skips it if the comment is deleted, or the person turns emails off, before it goes", async () => {
+    const id = await postT(ben, `${tag("Ada", admin)} first`);
+    await postT(cy, `${tag("Ada", admin)} second`);
+    await del(ben, id); // the email goes with the comment
+    await db.query("update public.profiles set email_mentions = false where id = $1", [admin]);
+    expect(await claim()).toEqual([]);
+    expect((await outbox()).map((r) => [r.status, r.last_error])).toEqual([["skipped", "opted out"]]);
+  });
+
+  it("turns off from the email's unsubscribe link", async () => {
+    await postT(ben, tag("Cy", cy));
+    const [row] = await claim();
+    expect((await as(db, null, "select public.unsubscribe_email($1, 'mentions') as ok", [row.unsubscribe_token])).rows[0].ok).toBe(true);
+    const p = (await db.query("select email_mentions, email_newsletter from public.profiles where id = $1", [cy])).rows[0];
+    expect(p).toEqual({ email_mentions: false, email_newsletter: true });
+  });
+
+  it("sends at most 30 an hour from one person", async () => {
+    for (let i = 0; i < 32; i++) await postT(ben, `${tag("Cy", cy)} ${i}`);
+    expect((await outbox()).length).toBe(30);
+  });
+
+  it("lets you switch it on and off yourself", async () => {
+    await as(db, cy, "update public.profiles set email_mentions = false where id = $1", [cy]);
+    expect((await db.query("select email_mentions from public.profiles where id = $1", [cy])).rows[0].email_mentions).toBe(false);
+  });
+});

@@ -208,10 +208,10 @@ function Comment({ c, players, characterOf, canDelete, onDelete, onVote, onReply
   );
 }
 
-export default function NewsComments({ story, characterOf }) {
+export default function NewsComments({ story, storyTitle, characterOf }) {
   const { user, isAdmin, profile } = useAuth();
   const { state } = useLeagueData();
-  const { rows, error, missing, post, remove, vote } = useStoryComments(story);
+  const { rows, error, missing, post, remove, vote } = useStoryComments(story, storyTitle);
   const activity = useCommentActivity();
   const [replying, setReplying] = useState(null); // { root, to } — the thread and the comment replied to
   const [params] = useSearchParams();

@@ -175,6 +175,8 @@ alter table public.profiles add column if not exists favorite_tracks text[] not 
 alter table public.profiles add column if not exists email_cup_nights boolean not null default false;
 -- "Email me the league newsletter" (v18). On until the person turns it off.
 alter table public.profiles add column if not exists email_newsletter boolean not null default true;
+-- "Email me when someone tags me" in a comment (v21). On until the person turns it off.
+alter table public.profiles add column if not exists email_mentions boolean not null default true;
 
 -- A profile picture (v11): the path of the person's own picture in the "avatars" Storage bucket
 -- (<user id>/<version>.jpg). Null shows their initials.
@@ -230,12 +232,15 @@ create table if not exists public.newsletters (
 -- (1, 2, … for an admin's test copies).
 alter table public.email_outbox alter column event_id drop not null;
 alter table public.email_outbox add column if not exists newsletter text references public.newsletters (slug) on delete cascade;
+-- A "you were tagged" email (v21): kind 'mention' and the comment (its foreign key is added with the comments).
+alter table public.email_outbox add column if not exists comment_id uuid;
 alter table public.email_outbox drop constraint if exists email_outbox_kind_check;
 alter table public.email_outbox add constraint email_outbox_kind_check
-  check (kind in ('invite', 'update', 'cancel', 'reminder', 'newsletter'));
+  check (kind in ('invite', 'update', 'cancel', 'reminder', 'newsletter', 'mention'));
 alter table public.email_outbox drop constraint if exists email_outbox_target;
 alter table public.email_outbox add constraint email_outbox_target
-  check ((kind = 'newsletter') = (newsletter is not null) and (kind = 'newsletter') = (event_id is null));
+  check ((kind = 'newsletter') = (newsletter is not null) and (kind = 'mention') = (comment_id is not null)
+         and (kind in ('newsletter', 'mention')) = (event_id is null));
 create unique index if not exists email_outbox_newsletter on public.email_outbox (newsletter, user_id, sequence) where newsletter is not null;
 -- A personal newsletter (v19, e.g. "your season in review") carries each person's own copy on their row; an
 -- ordinary issue leaves these null and uses the newsletters row.
@@ -400,7 +405,7 @@ drop policy if exists "update own" on public.profiles;
 create policy "read own or admin" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin());
 create policy "update own" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 revoke insert, update, delete on public.profiles from anon, authenticated;
-grant update (display_name, color, favorite_character, favorite_vehicle, favorite_tracks, email_cup_nights, email_newsletter, avatar_path, avatar_crop, updated_at) on public.profiles to authenticated;
+grant update (display_name, color, favorite_character, favorite_vehicle, favorite_tracks, email_cup_nights, email_newsletter, email_mentions, avatar_path, avatar_crop, updated_at) on public.profiles to authenticated;
 
 -- Submissions: members create and see their own; admins see and review all.
 drop policy if exists "read own or admin" on public.submissions;
@@ -1002,7 +1007,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- The unsubscribe link in every email. The token is the only credential, so signed-out visitors can use it.
--- p_list says which emails stop: 'cup_nights' (the default) or 'newsletter' (v18).
+-- p_list says which emails stop: 'cup_nights' (the default), 'newsletter' (v18) or 'mentions' (v21).
 drop function if exists public.unsubscribe_email(uuid);
 create or replace function public.unsubscribe_email(p_token uuid, p_list text default 'cup_nights') returns boolean
 language plpgsql security definer set search_path = public as $$
@@ -1012,6 +1017,8 @@ begin
   if uid is null then return false; end if;
   if p_list = 'newsletter' then
     update profiles set email_newsletter = false, updated_at = now() where id = uid;
+  elsif p_list = 'mentions' then
+    update profiles set email_mentions = false, updated_at = now() where id = uid;
   else
     update profiles set email_cup_nights = false, updated_at = now() where id = uid;
   end if;
@@ -1043,12 +1050,14 @@ end $$;
 -- The background sender (send-emails Edge Function, service role only) calls this for a batch. It drops
 -- emails that no longer apply and marks the rest 'sending'. Rows stuck in 'sending' for 10 minutes are
 -- retried; the sender passes the row id to the email provider as an idempotency key, so a retry can't
--- deliver twice. Newsletter rows (v18) come with the issue's subject, html and text.
+-- deliver twice. Newsletter rows (v18) come with the issue's subject, html and text; "you were tagged" rows
+-- (v21) with the comment: who wrote it, on which story, and its text as read.
 drop function if exists public.claim_emails(int, timestamptz);
 create or replace function public.claim_emails(p_limit int default 20, p_now timestamptz default now())
 returns table (id bigint, kind text, seq int, email text, display_name text, unsubscribe_token uuid,
                event_id uuid, starts_at timestamptz, cups text[], notes text, timezone text,
-               newsletter text, subject text, html text, body_text text)
+               newsletter text, subject text, html text, body_text text,
+               comment_id uuid, story text, story_title text, comment_text text, comment_author text, comment_pictures int)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 begin
@@ -1069,6 +1078,11 @@ begin
         when coalesce(u.email, '') = '' then 'no email address'
         when o.sequence = 0 and not coalesce(p.email_newsletter, true) then 'opted out'
       end
+      when o.kind = 'mention' then case
+        when coalesce(u.email, '') = '' then 'no email address'
+        when not coalesce(p.email_mentions, true) then 'opted out'
+        when cm.id is null or cm.deleted_at is not null or not (o.user_id = any(cm.mentions)) then 'comment deleted'
+      end
       when not coalesce(p.email_cup_nights, false) then 'opted out'
       when coalesce(u.email, '') = '' then 'no email address'
       when o.kind <> 'cancel' and e.status = 'cancelled' then 'cup night cancelled'
@@ -1085,6 +1099,7 @@ begin
     from email_outbox o
     join due d on d.id = o.id
     left join events e on e.id = o.event_id
+    left join news_comments cm on cm.id = o.comment_id
     left join profiles p on p.id = o.user_id
     left join auth.users u on u.id = o.user_id
   ), skipped as (
@@ -1094,13 +1109,17 @@ begin
   ), claimed as (
     update email_outbox o set status = 'sending', attempts = o.attempts + 1, locked_at = p_now
     from judged j where o.id = j.id and j.skip is null
-    returning o.id, o.kind, o.sequence, o.user_id, o.event_id, o.newsletter, o.subject as own_subject, o.html as own_html, o.body_text as own_text
+    returning o.id, o.kind, o.sequence, o.user_id, o.event_id, o.newsletter, o.comment_id, o.subject as own_subject, o.html as own_html, o.body_text as own_text
   )
   select c.id, c.kind, c.sequence, u.email::text, p.display_name, t.token, e.id, e.starts_at, e.cups, e.notes, league_timezone(),
-         n.slug, coalesce(c.own_subject, n.subject), coalesce(c.own_html, n.html), coalesce(c.own_text, n.text)
+         n.slug, coalesce(c.own_subject, n.subject), coalesce(c.own_html, n.html), coalesce(c.own_text, n.text),
+         cm.id, cm.story, cm.story_title, left(comment_text(cm.body), 1000), coalesce(ap.display_name, 'Someone'),
+         coalesce(jsonb_array_length(cm.attachments), 0)
   from claimed c
   left join events e on e.id = c.event_id
   left join newsletters n on n.slug = c.newsletter
+  left join news_comments cm on cm.id = c.comment_id
+  left join profiles ap on ap.id = cm.user_id
   join auth.users u on u.id = c.user_id
   join profiles p on p.id = c.user_id
   left join email_tokens t on t.user_id = c.user_id
@@ -1194,6 +1213,11 @@ alter table public.news_comments add column if not exists seq bigint generated a
 -- v20: up to 4 pictures or GIFs: { kind: 'image'|'gif', path, w, h } in the comment-media bucket, or
 -- { kind: 'giphy', id, url, w, h, title } from GIPHY. Checked by post_comment.
 alter table public.news_comments add column if not exists attachments jsonb not null default '[]'::jsonb;
+-- v21: the story's headline when the comment was posted, for the "you were tagged" email.
+alter table public.news_comments add column if not exists story_title text check (story_title is null or char_length(story_title) <= 200);
+alter table public.email_outbox drop constraint if exists email_outbox_comment_id_fkey;
+alter table public.email_outbox add constraint email_outbox_comment_id_fkey foreign key (comment_id) references public.news_comments on delete cascade;
+create unique index if not exists email_outbox_mention on public.email_outbox (comment_id, user_id) where comment_id is not null;
 alter table public.news_comments alter column user_id drop not null;
 alter table public.news_comments drop constraint if exists news_comments_user_id_fkey;
 alter table public.news_comments add constraint news_comments_user_id_fkey foreign key (user_id) references auth.users on delete set null;
@@ -1260,9 +1284,13 @@ $$;
 -- Post a comment on a story, or a reply (p_parent: the comment replied to; a reply to a reply joins the same
 -- thread). Tags must name real accounts; at most 1000 characters as read. p_attachments (v20): up to 4
 -- pictures/GIFs, each a file you uploaded to your own folder of comment-media, or a GIF from GIPHY.
+-- Everyone tagged gets an email (v21; p_story_title is the story's headline for it), unless they turned
+-- them off; at most 30 an hour from one person, so a run of tags can't flood anyone.
 drop function if exists public.post_comment(text, text);
 drop function if exists public.post_comment(text, text, uuid);
-create or replace function public.post_comment(p_story text, p_body text, p_parent uuid default null, p_attachments jsonb default '[]'::jsonb) returns uuid
+drop function if exists public.post_comment(text, text, uuid, jsonb);
+create or replace function public.post_comment(p_story text, p_body text, p_parent uuid default null, p_attachments jsonb default '[]'::jsonb,
+                                               p_story_title text default null) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
   b text := btrim(coalesce(p_body, ''), E' \t\r\n');
@@ -1310,8 +1338,17 @@ begin
   select coalesce(array_agg(distinct pr.id), '{}') into tagged
   from regexp_matches(b, '@\[[^\]\n]{1,60}\]\(([0-9a-f-]{36})\)', 'g') m
   join profiles pr on pr.id::text = m[1];
-  insert into news_comments (story, user_id, body, parent_id, mentions, attachments) values (s, auth.uid(), b, root, tagged, clean)
+  insert into news_comments (story, user_id, body, parent_id, mentions, attachments, story_title)
+  values (s, auth.uid(), b, root, tagged, clean, nullif(left(btrim(coalesce(p_story_title, '')), 200), ''))
   returning id into new_id;
+  if cardinality(tagged) > 0 and (select count(*) from email_outbox o join news_comments nc on nc.id = o.comment_id
+                                  where o.kind = 'mention' and nc.user_id = auth.uid() and o.created_at > now() - interval '1 hour') < 30 then
+    insert into email_outbox (user_id, kind, sequence, comment_id)
+    select t, 'mention', 0, new_id from unnest(tagged) t
+    join profiles pr on pr.id = t
+    where t <> auth.uid() and pr.email_mentions
+    on conflict (comment_id, user_id) where comment_id is not null do nothing;
+  end if;
   return new_id;
 end $$;
 

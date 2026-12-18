@@ -424,10 +424,10 @@ function RecentForm({ stats }) {
   );
 }
 
-// "Email me about cup nights": off by default; saves as soon as it's flipped.
+// The email switches (cup nights: off by default; the newsletter and tags: on); each saves as soon as it's flipped.
 function EmailPreferences({ profile }) {
   const { user, refreshProfile } = useAuth();
-  const [on, setOn] = useState({ email_cup_nights: profile.emailCupNights, email_newsletter: profile.emailNewsletter });
+  const [on, setOn] = useState({ email_cup_nights: profile.emailCupNights, email_newsletter: profile.emailNewsletter, email_mentions: profile.emailMentions });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -461,6 +461,14 @@ function EmailPreferences({ profile }) {
       />
       <Typography variant="body2" sx={{ color: colors.muted, mt: 0.5 }}>
         After cup nights: the results, the storylines and what's next. <RouterLink to="/newsletter" style={{ color: colors.link }}>Read past issues</RouterLink>.
+      </Typography>
+      <FormControlLabel
+        sx={{ display: "flex", mt: 1.5 }}
+        control={<Switch checked={on.email_mentions} disabled={busy} onChange={(e) => toggle("email_mentions", e.target.checked)} />}
+        label="Email me when someone tags me"
+      />
+      <Typography variant="body2" sx={{ color: colors.muted, mt: 0.5 }}>
+        When someone tags you with @ in a League news comment: what they said, and a link straight to it.
       </Typography>
       <Typography variant="body2" sx={{ color: colors.muted, mt: 1.5 }}>
         Sent to <b>{user.email}</b>. Every email has an unsubscribe link.
@@ -696,7 +704,7 @@ function SignedInView() {
         </Stack>
 
         <Stack spacing={5} sx={{ minWidth: 0 }}>
-          <EmailPreferences key={`${profile.emailCupNights}-${profile.emailNewsletter}`} profile={profile} />
+          <EmailPreferences key={`${profile.emailCupNights}-${profile.emailNewsletter}-${profile.emailMentions}`} profile={profile} />
           {isAdmin && <GeminiKey />}
           <Panel title="Sign-in and security">
             <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>

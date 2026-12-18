@@ -54,7 +54,8 @@ export function afterVote(c, next, me) {
 const missingFn = (e, name) => (e && e.code === "PGRST202") || new RegExp(`${name}|schema cache`, "i").test((e && e.message) || "");
 
 // `missing` is true when the database doesn't have comments yet (schema.sql not re-run).
-export function useStoryComments(story) {
+// storyTitle (the headline) goes with each new comment, for the email to anyone it tags (v21).
+export function useStoryComments(story, storyTitle) {
   const { user } = useAuth();
   const { version } = useLeagueData();
   const [rows, setRows] = useState(null);
@@ -80,9 +81,10 @@ export function useStoryComments(story) {
   const post = useCallback(async (body, parent = null, attachments = []) => {
     const args = { p_story: story, p_body: body, p_parent: parent };
     if (attachments.length) args.p_attachments = attachments; // leaves older databases working for text
+    if (storyTitle && /@\[[^\]\n]{1,60}\]\([0-9a-f-]{36}\)/.test(body)) args.p_story_title = storyTitle; // only a tag sends an email
     await q(sb.rpc("post_comment", args));
     refresh();
-  }, [story, refresh]);
+  }, [story, storyTitle, refresh]);
   const remove = useCallback(async (c) => {
     await q(sb.rpc("delete_comment", { p_id: c.id }));
     await removeMedia(mediaPaths(c.attachments)); // Storage files aren't removed by the SQL delete

@@ -1,4 +1,4 @@
-// Cup night emails and the league newsletter: what each one says, and the send loop. Plain JS with no imports beyond ./ics.js,
+// Cup night emails, the league newsletter and "you were tagged" emails: what each one says, and the send loop. Plain JS with no imports beyond ./ics.js,
 // so the send-emails Edge Function (Deno), the tests and `npm run email:preview` (Node) share it.
 import { buildIcs, cupsLabel } from "./ics.js";
 
@@ -40,9 +40,67 @@ export function eventLink(cfg, eventId) {
   return `${cfg.siteUrl}#/schedule/${eventId}`;
 }
 
-// list: "cup_nights" (the default) or "newsletter": which emails the link turns off.
+// list: "cup_nights" (the default), "newsletter" or "mentions": which emails the link turns off.
 export function unsubscribeLink(cfg, token, list = "cup_nights") {
-  return `${cfg.siteUrl}#/unsubscribe/${token}${list === "newsletter" ? "?list=newsletter" : ""}`;
+  return `${cfg.siteUrl}#/unsubscribe/${token}${list === "cup_nights" ? "" : `?list=${list}`}`;
+}
+
+// The link to one comment on the site.
+export function commentLink(cfg, story, commentId) {
+  return `${cfg.siteUrl}#/news/${encodeURIComponent(story)}?comment=${encodeURIComponent(commentId)}`;
+}
+
+// "Someone tagged you in a comment" (v21). row: a claim_emails() result with comment_id, story, story_title,
+// comment_text (tags already shown as @Name), comment_author and comment_pictures.
+export function renderMention(row, cfg) {
+  const who = row.comment_author || "Someone";
+  const name = row.display_name || "racer";
+  const title = (row.story_title || "").trim();
+  const where = title ? `on “${title}”` : "on a League news story";
+  const text0 = (row.comment_text || "").trim();
+  const said = text0.length > 600 ? `${text0.slice(0, 597).trimEnd()}…` : text0;
+  const pics = row.comment_pictures || 0;
+  const picsLine = pics ? (pics === 1 ? "(and a picture)" : `(and ${pics} pictures)`) : "";
+  const link = commentLink(cfg, row.story, row.comment_id);
+  const unsub = unsubscribeLink(cfg, row.unsubscribe_token, "mentions");
+  const subject = `${who} tagged you in a comment`;
+
+  const text = [
+    `Hi ${name},`,
+    "",
+    `${who} tagged you in a comment ${where}:`,
+    "",
+    said ? said.split("\n").map((l) => `> ${l}`).join("\n") : null,
+    said && picsLine ? picsLine : !said && pics ? (pics === 1 ? "(a picture)" : `(${pics} pictures)`) : null,
+    "",
+    `Reply on the site: ${link}`,
+    "",
+    "--",
+    `You get these because "Email me when someone tags me" is on in your ${cfg.leagueName} account.`,
+    `Unsubscribe: ${unsub}`,
+  ].filter((l) => l !== null).join("\n");
+
+  const html = `<!doctype html>
+<html><body style="margin:0;background:#0B0E1F;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#F4F6FF">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0B0E1F;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#151A33;border:1px solid #2A3260;border-radius:14px;padding:24px">
+<tr><td>
+<p style="margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#9AA3C7">${esc(cfg.leagueName)} · League news</p>
+<h1 style="margin:0 0 16px;font-size:22px;color:#FFD23F">${esc(who)} tagged you</h1>
+<p style="margin:0 0 16px">Hi ${esc(name)}, ${esc(who)} tagged you in a comment ${title ? `on <b>“${esc(title)}”</b>` : "on a League news story"}:</p>
+${said ? `<p style="margin:0 0 8px;padding:12px 16px;border-left:4px solid #FFD23F;background:#1C2246;border-radius:6px;white-space:pre-line">${esc(said)}</p>` : ""}
+${picsLine || (!said && pics) ? `<p style="margin:0 0 8px;color:#9AA3C7">${esc(said ? picsLine : pics === 1 ? "A picture" : `${pics} pictures`)}</p>` : ""}
+<p style="margin:22px 0"><a href="${esc(link)}" style="display:inline-block;background:#FFD23F;color:#1A1300;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">See the comment and reply</a></p>
+<p style="margin:0;font-size:12px;color:#9AA3C7">You get these because "Email me when someone tags me" is on in your account. <a href="${esc(unsub)}" style="color:#2EC4FF">Unsubscribe</a></p>
+</td></tr></table></td></tr></table>
+</body></html>`;
+
+  const headers = {};
+  if (cfg.functionsUrl) {
+    headers["List-Unsubscribe"] = `<${cfg.functionsUrl}/unsubscribe?token=${row.unsubscribe_token}&list=mentions>`;
+    headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+  }
+  return { to: row.email, from: cfg.from, subject, text, html, headers, attachments: [] };
 }
 
 // A newsletter issue arrives rendered (send_newsletter stores the site's rendering); only {{name}} and
@@ -83,6 +141,7 @@ const COPY = {
 // row: one claim_emails() result { id, kind, seq, email, display_name, unsubscribe_token, event_id, starts_at, cups, notes, timezone }
 export function renderEmail(row, cfg, now = new Date()) {
   if (row.kind === "newsletter") return renderNewsletter(row, cfg);
+  if (row.kind === "mention") return renderMention(row, cfg);
   const copy = COPY[row.kind];
   if (!copy) throw new Error(`Unknown email kind: ${row.kind}`);
   const when = formatWhen(row.starts_at, row.timezone || "America/Toronto");

@@ -84,7 +84,7 @@ function Story({ story }) {
         </Box>
       )}
 
-      <NewsComments story={story.slug} characterOf={(id) => mainCharacter(state ? state.cups : [], id)} />
+      <NewsComments story={story.slug} storyTitle={story.headline} characterOf={(id) => mainCharacter(state ? state.cups : [], id)} />
 
       {more.length > 0 && (
         <Box sx={{ mt: 5 }}>
