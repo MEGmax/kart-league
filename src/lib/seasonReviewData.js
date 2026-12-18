@@ -22,7 +22,7 @@ export function useAllComments(enabled = true) {
     if (!user) { setComments(false); return undefined; }
     let live = true;
     Promise.all(NEWS.map((s) => q(sb.rpc("story_comments", { p_story: s.slug }))
-      .then((rows) => (rows || []).map((r) => ({ story: s.slug, userId: r.user_id, body: r.body, likes: r.likes || 0, deleted: !!r.deleted, at: r.created_at })))
+      .then((rows) => (rows || []).map((r) => ({ story: s.slug, userId: r.user_id, body: r.body, likes: r.likes || 0, deleted: !!r.deleted, at: r.created_at, attachments: r.attachments || [] })))
       .catch(() => [])))
       .then((lists) => { if (live) setComments(lists.flat()); });
     return () => { live = false; };

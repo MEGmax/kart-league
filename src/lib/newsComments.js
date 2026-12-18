@@ -1,16 +1,29 @@
-// Comments on a League news story, from story_comments() (signed-in members only; schema v14/v15): replies,
-// likes/dislikes and @tags. Refetched whenever the league data reloads, so new comments arrive over realtime
+// Comments on a League news story, from story_comments() (signed-in members only; schema v14/v15/v20): replies,
+// likes/dislikes (and who gave them), @tags, and pictures/GIFs (src/lib/commentMedia.js). Refetched whenever the league data reloads, so new comments arrive over realtime
 // like everything else. Also your replies and tags for the profile (useCommentActivity).
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { sb, q } from "./supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
+import { mediaPaths, mediaUrls, removeMedia } from "./commentMedia";
 
 const mapRow = (r) => ({
   id: r.id, parentId: r.parent_id || null, body: r.body || "", at: r.created_at, userId: r.user_id || null,
   name: r.display_name || "Racer", color: r.color, playerId: r.player_id || null, mine: !!r.mine,
   deleted: !!r.deleted, likes: r.likes || 0, dislikes: r.dislikes || 0, myVote: r.my_vote || 0,
+  attachments: Array.isArray(r.attachments) ? r.attachments : [],
+  voters: Array.isArray(r.voters) ? r.voters.map((v) => ({ userId: v.user_id, name: v.name || "Racer", value: v.value, playerId: v.player_id || null })) : [],
 });
+
+// Stored pictures get a signed URL (`url`); GIPHY ones already have theirs.
+async function withUrls(rows) {
+  const paths = rows.flatMap((c) => mediaPaths(c.attachments));
+  if (!paths.length) return rows;
+  const urls = await mediaUrls(paths).catch(() => ({}));
+  return rows.map((c) => (c.attachments.length
+    ? { ...c, attachments: c.attachments.map((a) => (a.path ? { ...a, url: urls[a.path] || null } : a)) }
+    : c));
+}
 
 // Pure: top-level comments in order, each with its replies in order. A reply whose comment is missing is
 // shown on its own (it can't happen with the schema, but the page shouldn't lose it).
@@ -25,11 +38,17 @@ export function threads(rows) {
   return roots;
 }
 
-// Pure: a comment's counts after you vote `next` (1, -1 or 0) where you had voted `c.myVote`.
-export function afterVote(c, next) {
+// Pure: a comment's counts after you vote `next` (1, -1 or 0) where you had voted `c.myVote`; with `me`
+// ({ userId, name, playerId }), the list of who voted too (you go first, as the newest).
+export function afterVote(c, next, me) {
   const likes = c.likes - (c.myVote === 1 ? 1 : 0) + (next === 1 ? 1 : 0);
   const dislikes = c.dislikes - (c.myVote === -1 ? 1 : 0) + (next === -1 ? 1 : 0);
-  return { ...c, likes, dislikes, myVote: next };
+  const out = { ...c, likes, dislikes, myVote: next };
+  if (me && c.voters) {
+    const rest = c.voters.filter((v) => v.userId !== me.userId);
+    out.voters = next ? [{ userId: me.userId, name: me.name, playerId: me.playerId || null, value: next }, ...rest] : rest;
+  }
+  return out;
 }
 
 const missingFn = (e, name) => (e && e.code === "PGRST202") || new RegExp(`${name}|schema cache`, "i").test((e && e.message) || "");
@@ -47,7 +66,8 @@ export function useStoryComments(story) {
     if (!user || !story) { setRows(null); return undefined; }
     let live = true;
     q(sb.rpc("story_comments", { p_story: story }))
-      .then((r) => { if (live) { setRows((r || []).map(mapRow)); setError(""); setMissing(false); } })
+      .then((r) => withUrls((r || []).map(mapRow)))
+      .then((r) => { if (live) { setRows(r); setError(""); setMissing(false); } })
       .catch((e) => {
         if (!live) return;
         if (missingFn(e, "story_comments")) setMissing(true);
@@ -57,17 +77,20 @@ export function useStoryComments(story) {
   }, [user, story, version, tick]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
-  const post = useCallback(async (body, parent = null) => {
-    await q(sb.rpc("post_comment", { p_story: story, p_body: body, p_parent: parent }));
+  const post = useCallback(async (body, parent = null, attachments = []) => {
+    const args = { p_story: story, p_body: body, p_parent: parent };
+    if (attachments.length) args.p_attachments = attachments; // leaves older databases working for text
+    await q(sb.rpc("post_comment", args));
     refresh();
   }, [story, refresh]);
-  const remove = useCallback(async (id) => {
-    await q(sb.rpc("delete_comment", { p_id: id }));
+  const remove = useCallback(async (c) => {
+    await q(sb.rpc("delete_comment", { p_id: c.id }));
+    await removeMedia(mediaPaths(c.attachments)); // Storage files aren't removed by the SQL delete
     refresh();
   }, [refresh]);
-  const vote = useCallback(async (id, value) => {
+  const vote = useCallback(async (id, value, me) => {
     let before = null;
-    setRows((old) => old && old.map((c) => (c.id === id ? ((before = c), afterVote(c, value)) : c)));
+    setRows((old) => old && old.map((c) => (c.id === id ? ((before = c), afterVote(c, value, me)) : c)));
     try {
       await q(sb.rpc("vote_comment", { p_id: id, p_value: value }));
     } catch (e) {

@@ -121,3 +121,68 @@ describe("news comments", () => {
     await expect(post(ben, "s", `${t} ${"x".repeat(997)}`)).rejects.toThrow(/at most 1000/);
   });
 });
+
+describe("pictures, GIFs and who voted (v20)", () => {
+  const postWith = async (who, body, atts, parent = null) =>
+    (await as(db, who, "select public.post_comment('s', $1, $2, $3) as id", [body, parent, JSON.stringify(atts)])).rows[0].id;
+  const upload = (who, name) => as(db, who, "insert into storage.objects (bucket_id, name) values ('comment-media', $1)", [name]);
+  const giphy = { kind: "giphy", id: "3o7abKhOpu0NwenH3O", url: "https://media2.giphy.com/media/3o7abKhOpu0NwenH3O/giphy.gif?cid=abc&rid=giphy.gif&ct=g", w: 480, h: 270, title: "Mario Kart" };
+
+  it("posts a comment with pictures you uploaded and GIFs, even with no text", async () => {
+    await upload(ben, `${ben}/abc123.jpg`);
+    await upload(ben, `${ben}/dance.gif`);
+    await postWith(ben, "", [
+      { kind: "image", path: `${ben}/abc123.jpg`, w: 1600, h: 1200, extra: "dropped" },
+      { kind: "gif", path: `${ben}/dance.gif`, w: 320, h: 240 },
+      giphy,
+    ]);
+    const [c] = (await as(db, cy, "select body, attachments from public.story_comments('s')")).rows;
+    expect(c.body).toBe("");
+    expect(c.attachments).toEqual([
+      { kind: "image", path: `${ben}/abc123.jpg`, w: 1600, h: 1200 },
+      { kind: "gif", path: `${ben}/dance.gif`, w: 320, h: 240 },
+      giphy,
+    ]);
+  });
+
+  it("refuses someone else's file, a file that wasn't uploaded, links off GIPHY and more than 4", async () => {
+    await upload(cy, `${cy}/theirs.jpg`);
+    await expect(postWith(ben, "hi", [{ kind: "image", path: `${cy}/theirs.jpg`, w: 1, h: 1 }])).rejects.toThrow(/didn't upload/);
+    await expect(postWith(ben, "hi", [{ kind: "image", path: `${ben}/nothing.jpg`, w: 1, h: 1 }])).rejects.toThrow(/didn't upload/);
+    await expect(postWith(ben, "hi", [{ ...giphy, url: "https://evil.example/giphy.gif" }])).rejects.toThrow(/GIF can't/);
+    await expect(postWith(ben, "hi", [{ ...giphy, url: "javascript:alert(1)//media.giphy.com/" }])).rejects.toThrow(/GIF can't/);
+    await expect(postWith(ben, "hi", [{ kind: "video", w: 1, h: 1 }])).rejects.toThrow(/can't be posted/);
+    await expect(postWith(ben, "hi", [giphy, giphy, giphy, giphy, giphy])).rejects.toThrow(/at most 4/);
+    await expect(postWith(ben, "  ", [])).rejects.toThrow(/Write something/);
+  });
+
+  it("keeps uploads in your own folder of the bucket; members read them, visitors don't", async () => {
+    await expect(upload(ben, `${cy}/sneaky.jpg`)).rejects.toThrow(/row-level security/);
+    await upload(ben, `${ben}/mine.jpg`);
+    expect((await as(db, cy, "select name from storage.objects where bucket_id = 'comment-media'")).rows).toHaveLength(1);
+    expect((await as(db, null, "select name from storage.objects where bucket_id = 'comment-media'")).rows).toHaveLength(0);
+    expect((await as(db, cy, "delete from storage.objects where bucket_id = 'comment-media' returning name")).rows).toHaveLength(0);
+    expect((await as(db, admin, "delete from storage.objects where bucket_id = 'comment-media' returning name")).rows).toHaveLength(1);
+  });
+
+  it("drops the pictures from a deleted comment kept for its replies, and says a picture reply is a picture", async () => {
+    const top = await postWith(ben, "look", [giphy]);
+    await upload(cy, `${cy}/reply.jpg`);
+    await postWith(cy, "", [{ kind: "image", path: `${cy}/reply.jpg`, w: 10, h: 10 }], top);
+    expect((await activity(ben))[0]).toMatchObject({ body: "(a picture)", kind: "reply" });
+    await del(ben, top);
+    const rows = (await as(db, cy, "select deleted, attachments from public.story_comments('s')")).rows;
+    expect(rows[0]).toEqual({ deleted: true, attachments: [] });
+  });
+
+  it("lists who liked and disliked a comment, newest first", async () => {
+    const id = await post(ben, "s", "hot take");
+    await vote(cy, id, 1);
+    await vote(admin, id, -1);
+    const [c] = (await as(db, ben, "select voters from public.story_comments('s')")).rows;
+    expect(c.voters.map((v) => [v.name, v.value])).toEqual([["Ada", -1], ["Cy", 1]]);
+    await vote(admin, id, 0);
+    const [d] = (await as(db, ben, "select voters from public.story_comments('s')")).rows;
+    expect(d.voters.map((v) => [v.user_id === cy, v.value])).toEqual([[true, 1]]);
+  });
+});

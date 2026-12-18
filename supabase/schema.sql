@@ -848,7 +848,7 @@ begin
   if exists (select 1 from profiles where id = auth.uid() and role = 'owner') then raise exception 'The owner''s account can''t be deleted.'; end if;
   -- Your comments go with you; one that has replies stays as "deleted" so the replies keep their place.
   if to_regclass('public.news_comments') is not null then
-    update news_comments c set deleted_at = now(), body = '', mentions = '{}'
+    update news_comments c set deleted_at = now(), body = '', mentions = '{}', attachments = '[]'
       where c.user_id = auth.uid() and exists (select 1 from news_comments r where r.parent_id = c.id);
     delete from news_comments where user_id = auth.uid() and deleted_at is null;
   end if;
@@ -1191,12 +1191,15 @@ alter table public.news_comments add column if not exists parent_id uuid referen
 alter table public.news_comments add column if not exists mentions uuid[] not null default '{}';
 alter table public.news_comments add column if not exists deleted_at timestamptz;
 alter table public.news_comments add column if not exists seq bigint generated always as identity; -- posting order
+-- v20: up to 4 pictures or GIFs: { kind: 'image'|'gif', path, w, h } in the comment-media bucket, or
+-- { kind: 'giphy', id, url, w, h, title } from GIPHY. Checked by post_comment.
+alter table public.news_comments add column if not exists attachments jsonb not null default '[]'::jsonb;
 alter table public.news_comments alter column user_id drop not null;
 alter table public.news_comments drop constraint if exists news_comments_user_id_fkey;
 alter table public.news_comments add constraint news_comments_user_id_fkey foreign key (user_id) references auth.users on delete set null;
 alter table public.news_comments drop constraint if exists news_comments_body_check;
 alter table public.news_comments add constraint news_comments_body_check
-  check (char_length(body) <= 3000 and (deleted_at is not null or char_length(body) >= 1));
+  check (char_length(body) <= 3000 and (deleted_at is not null or char_length(body) >= 1 or jsonb_array_length(attachments) > 0));
 create index if not exists news_comments_story on public.news_comments (story, created_at);
 create index if not exists news_comments_parent on public.news_comments (parent_id);
 alter table public.news_comments enable row level security;
@@ -1211,6 +1214,7 @@ create table if not exists public.news_comment_votes (
   value smallint not null check (value in (-1, 1)),
   primary key (comment_id, user_id)
 );
+alter table public.news_comment_votes add column if not exists created_at timestamptz not null default now(); -- v20
 alter table public.news_comment_votes enable row level security;
 drop policy if exists "members read" on public.news_comment_votes;
 create policy "members read" on public.news_comment_votes for select to authenticated using (true);
@@ -1223,13 +1227,13 @@ language sql immutable set search_path = public as $$
 $$;
 
 -- A story's comments, oldest first (replies point at their top-level comment), with each commenter's name,
--- colour, picture and player, the likes and dislikes, and your own vote. A deleted comment comes with no
+-- colour, picture and player, the likes and dislikes (and who gave them), your own vote, and its pictures. A deleted comment comes with no
 -- text or author.
 drop function if exists public.story_comments(text);
 create or replace function public.story_comments(p_story text)
 returns table (id uuid, parent_id uuid, body text, created_at timestamptz, user_id uuid, display_name text,
                color text, avatar_path text, player_id text, mine boolean, deleted boolean,
-               likes int, dislikes int, my_vote int)
+               likes int, dislikes int, my_vote int, attachments jsonb, voters jsonb)
 language sql stable security definer set search_path = public as $$
   select c.id, c.parent_id,
          case when c.deleted_at is null then c.body else '' end, c.created_at,
@@ -1241,26 +1245,62 @@ language sql stable security definer set search_path = public as $$
          c.deleted_at is null and c.user_id = auth.uid(), c.deleted_at is not null,
          (select count(*)::int from news_comment_votes v where v.comment_id = c.id and v.value = 1),
          (select count(*)::int from news_comment_votes v where v.comment_id = c.id and v.value = -1),
-         coalesce((select v.value::int from news_comment_votes v where v.comment_id = c.id and v.user_id = auth.uid()), 0)
+         coalesce((select v.value::int from news_comment_votes v where v.comment_id = c.id and v.user_id = auth.uid()), 0),
+         case when c.deleted_at is null then c.attachments else '[]'::jsonb end,
+         -- who liked (1) and disliked (-1) it, newest first (v20)
+         coalesce((select jsonb_agg(jsonb_build_object('user_id', v.user_id, 'name', coalesce(pv.display_name, 'Racer'), 'value', v.value,
+                                                       'player_id', (select pl.id from players pl where pl.user_id = v.user_id limit 1))
+                                    order by v.created_at desc)
+                   from news_comment_votes v left join profiles pv on pv.id = v.user_id where v.comment_id = c.id), '[]'::jsonb)
   from news_comments c left join profiles p on p.id = c.user_id
   where auth.uid() is not null and c.story = p_story
   order by c.seq;
 $$;
 
 -- Post a comment on a story, or a reply (p_parent: the comment replied to; a reply to a reply joins the same
--- thread). Tags must name real accounts; at most 1000 characters as read.
+-- thread). Tags must name real accounts; at most 1000 characters as read. p_attachments (v20): up to 4
+-- pictures/GIFs, each a file you uploaded to your own folder of comment-media, or a GIF from GIPHY.
 drop function if exists public.post_comment(text, text);
-create or replace function public.post_comment(p_story text, p_body text, p_parent uuid default null) returns uuid
+drop function if exists public.post_comment(text, text, uuid);
+create or replace function public.post_comment(p_story text, p_body text, p_parent uuid default null, p_attachments jsonb default '[]'::jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
   b text := btrim(coalesce(p_body, ''), E' \t\r\n');
   s text := btrim(coalesce(p_story, ''));
   root uuid; par record; tagged uuid[]; new_id uuid;
+  a jsonb := coalesce(p_attachments, '[]'::jsonb);
+  clean jsonb := '[]'::jsonb;
+  x jsonb; k text; w int; h int;
 begin
   if auth.uid() is null then raise exception 'Sign in to comment.'; end if;
   if s = '' or char_length(s) > 120 then raise exception 'That story doesn''t exist.'; end if;
-  if b = '' then raise exception 'Write something first.'; end if;
+  if jsonb_typeof(a) <> 'array' then raise exception 'Those pictures can''t be posted.'; end if;
+  if jsonb_array_length(a) > 4 then raise exception 'A comment can have at most 4 pictures or GIFs.'; end if;
+  if b = '' and jsonb_array_length(a) = 0 then raise exception 'Write something first.'; end if;
   if char_length(comment_text(b)) > 1000 or char_length(b) > 3000 then raise exception 'Comments are at most 1000 characters.'; end if;
+  for x in select * from jsonb_array_elements(a) loop
+    k := x->>'kind';
+    if coalesce(x->>'w', '') !~ '^[0-9]{1,5}$' or coalesce(x->>'h', '') !~ '^[0-9]{1,5}$' then raise exception 'Those pictures can''t be posted.'; end if;
+    w := (x->>'w')::int; h := (x->>'h')::int;
+    if w < 1 or h < 1 then raise exception 'Those pictures can''t be posted.'; end if;
+    if k in ('image', 'gif') then
+      if coalesce(x->>'path', '') !~ ('^' || auth.uid()::text || '/[A-Za-z0-9_-]{1,64}\.' || case k when 'image' then 'jpg' else 'gif' end || '$')
+         or not exists (select 1 from storage.objects o where o.bucket_id = 'comment-media' and o.name = x->>'path') then
+        raise exception 'That picture didn''t upload. Try again.';
+      end if;
+      clean := clean || jsonb_build_array(jsonb_build_object('kind', k, 'path', x->>'path', 'w', w, 'h', h));
+    elsif k = 'giphy' then
+      if coalesce(x->>'id', '') !~ '^[A-Za-z0-9]{1,64}$'
+         or char_length(coalesce(x->>'url', '')) > 600
+         or coalesce(x->>'url', '') !~ '^https://(media[0-9]*|i)\.giphy\.com/[A-Za-z0-9/._~%?&=+-]+$' then
+        raise exception 'That GIF can''t be posted.';
+      end if;
+      clean := clean || jsonb_build_array(jsonb_build_object('kind', k, 'id', x->>'id', 'url', x->>'url', 'w', w, 'h', h,
+                                                              'title', left(coalesce(x->>'title', ''), 200)));
+    else
+      raise exception 'Those pictures can''t be posted.';
+    end if;
+  end loop;
   if p_parent is not null then
     select story, parent_id into par from news_comments where id = p_parent;
     if not found then raise exception 'That comment has been deleted.'; end if;
@@ -1270,7 +1310,7 @@ begin
   select coalesce(array_agg(distinct pr.id), '{}') into tagged
   from regexp_matches(b, '@\[[^\]\n]{1,60}\]\(([0-9a-f-]{36})\)', 'g') m
   join profiles pr on pr.id::text = m[1];
-  insert into news_comments (story, user_id, body, parent_id, mentions) values (s, auth.uid(), b, root, tagged)
+  insert into news_comments (story, user_id, body, parent_id, mentions, attachments) values (s, auth.uid(), b, root, tagged, clean)
   returning id into new_id;
   return new_id;
 end $$;
@@ -1284,7 +1324,7 @@ begin
   select * into c from news_comments where id = p_id and deleted_at is null and (user_id = auth.uid() or is_admin());
   if not found then raise exception 'You can only delete your own comments.'; end if;
   if exists (select 1 from news_comments where parent_id = p_id) then
-    update news_comments set deleted_at = now(), body = '', mentions = '{}' where id = p_id;
+    update news_comments set deleted_at = now(), body = '', mentions = '{}', attachments = '[]' where id = p_id;
     delete from news_comment_votes where comment_id = p_id;
   else
     delete from news_comments where id = p_id;
@@ -1314,7 +1354,11 @@ end $$;
 create or replace function public.my_comment_activity()
 returns table (id uuid, story text, body text, created_at timestamptz, display_name text, kind text)
 language sql stable security definer set search_path = public as $$
-  select c.id, c.story, comment_text(c.body), c.created_at, p.display_name,
+  select c.id, c.story,
+         coalesce(nullif(comment_text(c.body), ''), case
+           when exists (select 1 from jsonb_array_elements(c.attachments) x where x->>'kind' = 'image') then '(a picture)'
+           when jsonb_array_length(c.attachments) > 0 then '(a GIF)' else '' end),
+         c.created_at, p.display_name,
          case when auth.uid() = any(c.mentions) then 'tag' else 'reply' end
   from news_comments c join profiles p on p.id = c.user_id
   where auth.uid() is not null and c.user_id <> auth.uid() and c.deleted_at is null
@@ -1329,6 +1373,24 @@ revoke execute on function public.story_comments, public.post_comment, public.de
   public.my_comment_activity from public, anon;
 grant execute on function public.story_comments, public.post_comment, public.delete_comment, public.vote_comment,
   public.my_comment_activity to authenticated;
+
+-- ============ v20: pictures and GIFs in comments ============
+-- Pictures people attach to comments live in the private "comment-media" bucket as <user id>/<name>.jpg (re-
+-- encoded in the browser, so no EXIF) or .gif (kept as uploaded, so it still moves). Members read them, like
+-- the comments; each person writes and deletes in their own folder, and admins can delete any (with a
+-- comment they delete). GIFs from GIPHY aren't stored here: the comment keeps their GIPHY link.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('comment-media', 'comment-media', false, 8388608, array['image/jpeg', 'image/gif'])
+  on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "comment media: members read" on storage.objects;
+create policy "comment media: members read" on storage.objects for select to authenticated using (bucket_id = 'comment-media');
+drop policy if exists "comment media: own folder" on storage.objects;
+create policy "comment media: own folder" on storage.objects for all to authenticated
+  using (bucket_id = 'comment-media' and split_part(name, '/', 1) = auth.uid()::text)
+  with check (bucket_id = 'comment-media' and split_part(name, '/', 1) = auth.uid()::text);
+drop policy if exists "comment media: admins delete" on storage.objects;
+create policy "comment media: admins delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'comment-media' and public.is_admin());
 
 -- ============ v17: how many people have read each League news story ============
 -- One row per story and reader: a signed-in reader counts once per account, a signed-out one once per

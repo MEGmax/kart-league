@@ -9,6 +9,10 @@ export const UNKNOWN_CUP = "Unknown Cup";
 export const LOGO_SRC = `${import.meta.env.BASE_URL}brand/nkl-logo.png`;
 // The league's contact email and its commissioner, on the Contact page (#/contact). `player` is the commissioner's
 // league player, for their picture and season link; `character` is the face shown to signed-out visitors.
+// GIF search in comments (src/lib/giphy.js). A GIPHY API key from developers.giphy.com (an "API" app);
+// empty hides the search, and people can still upload GIF files.
+export const GIPHY_API_KEY = "zj9tZWUaFTNqCROhD6mhMLtwpJFZyLpp";
+
 export const CONTACT_EMAIL = "thenationalkartingleague@gmail.com";
 export const COMMISSIONER = { name: "Matthew", player: "Matty G", character: "Yoshi" };
 

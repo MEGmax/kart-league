@@ -41,15 +41,17 @@ export function newsFor(playerName, news = NEWS) {
 
 // What a racer said in the comments: comments are { story, userId, body, likes, deleted } for every story.
 export function commentsFor(userId, comments, news = NEWS) {
-  const mine = (comments || []).filter((c) => userId && c.userId === userId && !c.deleted && c.body);
+  const mine = (comments || []).filter((c) => userId && c.userId === userId && !c.deleted && (c.body || (c.attachments && c.attachments.length)));
   if (!mine.length) return { count: 0, stories: 0, likes: 0, top: null };
-  const top = mine.slice().sort((a, b) => (b.likes || 0) - (a.likes || 0) || (b.at || "").localeCompare(a.at || ""))[0];
-  const story = news.find((s) => s.slug === top.story);
+  // The most liked one with words in it (a picture can't be quoted).
+  const top = mine.filter((c) => plainText(c.body).trim())
+    .sort((a, b) => (b.likes || 0) - (a.likes || 0) || (b.at || "").localeCompare(a.at || ""))[0];
+  const story = top && news.find((s) => s.slug === top.story);
   return {
     count: mine.length,
     stories: new Set(mine.map((c) => c.story)).size,
     likes: mine.reduce((n, c) => n + (c.likes || 0), 0),
-    top: { text: plainText(top.body).trim(), likes: top.likes || 0, story: top.story, headline: story ? story.headline : "" },
+    top: top ? { text: plainText(top.body).trim(), likes: top.likes || 0, story: top.story, headline: story ? story.headline : "" } : null,
   };
 }
 
@@ -136,9 +138,11 @@ export function reviewIssue(r, issue) {
   if (c) {
     blocks.push({ h: "In the comments" });
     if (c.count) {
-      blocks.push({ p: `You left ${plural(c.count, "comment")} on ${plural(c.stories, "story", "stories")}${c.likes ? ` and got ${plural(c.likes, "like")}` : ""}. ${c.top.likes ? "Your most liked:" : "Your latest:"}` });
-      const text = c.top.text.length > 280 ? `${c.top.text.slice(0, 277).trimEnd()}…` : c.top.text;
-      blocks.push({ quote: text, by: `You, on “${c.top.headline}”${c.top.likes ? ` · ${plural(c.top.likes, "like")}` : ""}` });
+      blocks.push({ p: `You left ${plural(c.count, "comment")} on ${plural(c.stories, "story", "stories")}${c.likes ? ` and got ${plural(c.likes, "like")}` : ""}.${c.top ? ` ${c.top.likes ? "Your most liked:" : "Your latest:"}` : ""}` });
+      if (c.top) {
+        const text = c.top.text.length > 280 ? `${c.top.text.slice(0, 277).trimEnd()}…` : c.top.text;
+        blocks.push({ quote: text, by: `You, on “${c.top.headline}”${c.top.likes ? ` · ${plural(c.top.likes, "like")}` : ""}` });
+      }
     } else {
       blocks.push({ p: "You haven't commented on a story yet. Every story has comments: tell the league what you think, and tag a rival with @." });
     }

@@ -40,6 +40,7 @@ import { useCommentActivity } from "../lib/newsComments";
 import { badgeText, useNewsUpdate } from "../lib/newsUpdate";
 import { useUnclaimed } from "../lib/unclaimed";
 import { removeAllAvatars } from "../lib/avatars";
+import { removeAllMedia } from "../lib/commentMedia";
 import AvatarEditor from "../components/AvatarEditor";
 import CupIcon from "../components/CupIcon";
 import TrackImage from "../components/TrackImage";
@@ -586,6 +587,7 @@ function DangerZone() {
     setBusy(true); setError("");
     try {
       await removeAllAvatars(user.id).catch(() => {}); // Storage files aren't removed by the SQL delete
+      await removeAllMedia(user.id).catch(() => {}); // nor are pictures posted in comments
       await q(sb.rpc("delete_my_account"));
       await signOut();
       flash("Your account was deleted");
