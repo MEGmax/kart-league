@@ -13,6 +13,7 @@ const PAGES = {
   "/stats": ["Stats", "Every racer's season in numbers: cups, wins, top 3s, last places, best and worst head-to-head records."],
   "/playoffs": ["Playoffs", "The playoff picture: seeds, the bracket and who's on the bubble."],
   "/rules": ["Rules", "How the league works: scoring, qualifying, tiebreakers and playoffs."],
+  "/whats-new": ["What's new", "Every update to the site, newest first: new features, changes and fixes."],
   "/contact": ["Contact", "Email the league or Commissioner Matthew about results, disputes, joining or the site."],
   "/add": ["Add results", "Record a cup night's results."],
   "/upload": ["Upload results", "Upload a night's results photos and save the cups."],

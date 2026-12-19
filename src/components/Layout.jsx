@@ -28,6 +28,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import PullToRefresh from "./PullToRefresh";
 import SetPasswordDialog from "./SetPasswordDialog";
 import { useAuth } from "../context/AuthContext";
@@ -39,6 +40,7 @@ import { useCommentActivity } from "../lib/newsComments";
 import ProfileAvatar from "./ProfileAvatar";
 import { LOGO_ROUND_SRC } from "../lib/constants";
 import { usePageTitle } from "../lib/pageMeta";
+import { useWhatsNewCount } from "../lib/releaseSeen";
 import { colors, brandStripe, fontDisplay } from "../theme";
 
 const TABS = [
@@ -75,6 +77,8 @@ export default function Layout() {
   // …and replies and tags on your League news comments.
   const { count: replies } = useCommentActivity();
   const toCheck = waiting + unreadNews + replies;
+  // Site updates since you last opened What's new (src/lib/releaseSeen.js).
+  const siteNews = useWhatsNewCount();
   const section = sectionOf(location.pathname);
   const tabs = isAdmin ? TABS.concat({ value: "/admin", label: "Admin", icon: <AdminPanelSettingsOutlinedIcon /> }) : TABS;
   // Pages that aren't tabs (Account, Add, Build…) select no tab at all.
@@ -96,7 +100,7 @@ export default function Layout() {
   const tabAria = (t) => (t.value === "/join" && live ? "Join, a cup is being raced" : t.label);
 
   const more = tabs.slice(PRIMARY);
-  const moreActive = more.some((t) => t.value === section) || section === "/account" || section === "/contact";
+  const moreActive = more.some((t) => t.value === section) || section === "/account" || section === "/contact" || section === "/whats-new";
 
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -183,6 +187,9 @@ export default function Layout() {
             </div>
           </Stack>
           <Stack direction="row" spacing={3} alignItems="center" useFlexGap flexWrap="wrap">
+            <Typography component={RouterLink} to="/whats-new" sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}>
+              What's new{siteNews ? ` (${siteNews} new)` : ""}
+            </Typography>
             <Typography component={RouterLink} to="/contact" sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}>
               Contact
             </Typography>
@@ -218,7 +225,7 @@ export default function Layout() {
             <BottomNavigationAction key={t.value} value={t.value} label={t.label} aria-label={tabAria(t)}
               icon={t.value === "/join" && live ? <Badge color="error" variant="dot">{t.icon}</Badge> : t.icon} />
           ))}
-          <BottomNavigationAction value="more" label="More" aria-label="More: news, playoffs, rules, contact and your account" aria-haspopup="menu"
+          <BottomNavigationAction value="more" label="More" aria-label="More: news, playoffs, rules, what's new, contact and your account" aria-haspopup="menu"
             icon={<MoreHorizIcon />} />
         </BottomNavigation>
       </Paper>
@@ -234,6 +241,9 @@ export default function Layout() {
             <ListItemIcon><AddCircleOutlineIcon /></ListItemIcon>{isAdmin ? "Add results" : "Submit results"}
           </MenuItem>
         )}
+        <MenuItem selected={section === "/whats-new"} onClick={() => { setMoreAt(null); navigate("/whats-new"); }}>
+          <ListItemIcon><AutoAwesomeOutlinedIcon /></ListItemIcon>What's new{siteNews ? ` (${siteNews} new)` : ""}
+        </MenuItem>
         <MenuItem selected={section === "/contact"} onClick={() => { setMoreAt(null); navigate("/contact"); }}>
           <ListItemIcon><MailOutlineIcon /></ListItemIcon>Contact
         </MenuItem>
