@@ -63,18 +63,77 @@ export function LeagueDataProvider({ children }) {
   }
 
   useEffect(() => {
-    loadPublic().catch((e) => setLoadError((e && e.message) || "Couldn't load league data."));
-    let channel;
-    try {
-      channel = sb.channel("league-live").on("postgres_changes", { event: "*", schema: "public" }, reloadSoon).subscribe();
-    } catch {
-      // live updates are a convenience; the page still works without them
+    let stopped = false;
+    let retryTimer = null;
+
+    // The first load retries on its own (2s, 5s, 15s, then every 30s) when the network or the database is down,
+    // so a racer who opens the site on bad venue Wi-Fi doesn't have to know to reload.
+    function firstLoad(attempt = 0) {
+      loadPublic().catch((e) => {
+        if (stopped) return;
+        setLoadError((e && e.message) || "Couldn't load league data.");
+        retryTimer = setTimeout(() => firstLoad(attempt + 1), [2000, 5000, 15000][attempt] || 30000);
+      });
     }
+    firstLoad();
+
+    // Live updates. When the connection drops (a phone locked mid–cup night, Wi-Fi gone), supabase-js rejoins on
+    // its own, but changes made meanwhile aren't replayed: reload everything once it's back. A channel left dead
+    // (errored or closed) is replaced when the page comes back into view.
+    // Each subscription gets its own channel name: supabase-js hands back an existing channel with the same name
+    // until the old one has finished closing, and that one can't be subscribed again.
+    let channel = null;
+    let wasDown = false;
+    let n = 0;
+    function subscribe() {
+      try {
+        channel = sb.channel(`league-live-${Date.now().toString(36)}-${n++}`)
+          .on("postgres_changes", { event: "*", schema: "public" }, reloadSoon)
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              if (wasDown) reloadSoon();
+              wasDown = false;
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              wasDown = true;
+            }
+          });
+      } catch {
+        channel = null; // live updates are a convenience; the page still works without them
+      }
+    }
+    function resubscribeIfDead() {
+      if (channel && (channel.state === "joined" || channel.state === "joining")) return;
+      if (channel) sb.removeChannel(channel);
+      wasDown = true;
+      subscribe();
+    }
+    subscribe();
+
+    // Back in view after a while away, or back online: catch up, and revive live updates if they died.
+    let hiddenAt = document.hidden ? Date.now() : null;
+    function onVisibility() {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      const away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = null;
+      resubscribeIfDead();
+      if (away > 30000) reloadSoon();
+    }
+    function onOnline() {
+      resubscribeIfDead();
+      reloadSoon();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+
     // Signing in or out changes what this browser may read (account links, photos).
     const { data: sub } = sb.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") reloadSoon();
     });
     return () => {
+      stopped = true;
+      clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
       if (channel) sb.removeChannel(channel);
       if (sub && sub.subscription) sub.subscription.unsubscribe();
       clearTimeout(reloadTimer.current);

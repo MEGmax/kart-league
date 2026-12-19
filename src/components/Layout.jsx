@@ -30,6 +30,7 @@ import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import PullToRefresh from "./PullToRefresh";
+import ErrorBoundary from "./ErrorBoundary";
 import SetPasswordDialog from "./SetPasswordDialog";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
@@ -174,7 +175,10 @@ export default function Layout() {
       <SetPasswordDialog />
 
       <Box component="main" sx={{ flex: 1, py: 3, pb: { xs: 11, md: 3 } }}>
-        <Outlet />
+        {/* A crash in one page leaves the header, tabs and footer working; another page starts fresh. */}
+        <ErrorBoundary key={section}>
+          <Outlet />
+        </ErrorBoundary>
       </Box>
 
       <Box component="footer" sx={{ borderTop: `1px solid ${colors.line}`, py: 3, mt: 3, mb: { xs: "64px", md: 0 } }}>
