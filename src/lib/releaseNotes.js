@@ -132,6 +132,11 @@ export const PAST = {
   "9c49428": { notes: ["Your standing, rating, wins, best cup, rivals, and the stories and quotes you're in"] },
   "f7012ba": { notes: ["Add up to 4 pictures or GIFs to a comment, with GIF search", "Tap a like or dislike count to see who gave it"] },
   "376ffaa": { notes: ["Get an email when someone @tags you in a comment", "Turn it off on your profile"] },
+  // The first season was renamed Season 0 (the trial run) after this went out.
+  "d124563": {
+    title: "League news: the playoffs, and Gerrard the Season 0 champion",
+    notes: ["Gerrard is the Season 0 champion: the final, Matthew knocking out Kieran, and Alicia's one-point play-in"],
+  },
 };
 
 // "git log --format=LOG_FORMAT" output → [{ hash, date, subject, body }].

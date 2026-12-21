@@ -6,6 +6,13 @@ export function currentSeason(league) {
   return Math.max(1, Math.round(Number(league && league.currentSeason) || 1));
 }
 
+// What a season is called. Seasons are stored from 1, but the first (stored 1) was the league's trial run and is
+// called Season 0, so every season shows one lower than it is stored: stored 2 is "Season 1", and so on.
+// Only the name changes: ?season=N, cups.season and league.settings.currentSeason keep the stored number.
+export function seasonName(n) {
+  return `Season ${Math.round(Number(n) || 1) - 1}`;
+}
+
 // How a season is ranked: "rating" (skill rating, the default) or "pct" (points percentage). A season that has
 // ended keeps the rule it was played under (seasonRankBy, recorded by Start next season).
 export function rankByFor(league, season) {

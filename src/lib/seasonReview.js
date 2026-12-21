@@ -4,7 +4,7 @@
 // the League news stories (NEWS), and the comments from story_comments().
 import { NEWS } from "./news.js";
 import { playerSheet } from "./playerStats.js";
-import { playerSlug } from "./standings.js";
+import { playerSlug, seasonName } from "./standings.js";
 import { plainText } from "./mentions.js";
 
 const ordinal = (n) => {
@@ -94,7 +94,7 @@ export function reviewIssue(r, issue) {
   const x = r.sheet;
   const blocks = [{ p: "Hi {{name}}," }];
   blocks.push({
-    p: `Season ${r.season} is in the books. You raced ${x.cups} of its ${x.held} cups${r.rank ? ` and finished ${ordinal(r.rank)} of the ${r.ranked} ranked racers` : ""}. Here's your season: the numbers, the headlines and what you had to say.`,
+    p: `${seasonName(r.season)} is in the books. You raced ${x.cups} of its ${x.held} cups${r.rank ? ` and finished ${ordinal(r.rank)} of the ${r.ranked} ranked racers` : ""}. Here's your season: the numbers, the headlines and what you had to say.`,
   });
 
   blocks.push({ h: "Your numbers" });
@@ -130,7 +130,7 @@ export function reviewIssue(r, issue) {
       blocks.push({ quote: r.quotes[0].quote, by: r.quotes[0].by });
     }
   } else {
-    blocks.push({ p: "You didn't make the League news this season. Win a cup, start a feud or say something in the post-night interview, and Season 2 could be different." });
+    blocks.push({ p: `You didn't make the League news this season. Win a cup, start a feud or say something in the post-night interview, and ${seasonName(r.season + 1)} could be different.` });
   }
 
   // The comments part, when they could be read (null: signed out, so it's left out).
@@ -148,13 +148,13 @@ export function reviewIssue(r, issue) {
     }
   }
 
-  blocks.push({ p: `Thanks for racing in Season ${r.season}. See you on the grid.` });
+  blocks.push({ p: `Thanks for racing in ${seasonName(r.season)}. See you on the grid.` });
   blocks.push({ button: { label: "See your full season", path: `#/standings/${encodeURIComponent(r.player.slug)}?season=${r.season}` } });
 
   return {
     ...issue,
-    subject: `${r.first}, your Season ${r.season} in review`,
-    title: `${r.first}'s Season ${r.season}`,
+    subject: `${r.first}, your ${seasonName(r.season)} in review`,
+    title: `${r.first}'s ${seasonName(r.season)}`,
     blocks,
   };
 }

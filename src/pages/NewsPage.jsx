@@ -11,7 +11,7 @@ import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { NEWS, storyBySlug, weekName } from "../lib/news";
 import { fmtDate } from "../lib/constants";
-import { playerSlug } from "../lib/standings";
+import { playerSlug, seasonName } from "../lib/standings";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
@@ -48,7 +48,7 @@ function Story({ story }) {
         <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
         <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between" sx={{ mt: 1.5 }}>
           <Typography sx={{ color: colors.muted, fontSize: "0.9375rem" }}>
-            {story.byline} · Season {story.season},{" "}
+            {story.byline} · {seasonName(story.season)},{" "}
             <Link component={RouterLink} to={`/news?week=${story.week}${story.season !== NEWS[0].season ? `&season=${story.season}` : ""}`} sx={{ color: colors.link }}>{weekName(story)}</Link>
             {" "}· {fmtDate(story.date)}
             {views != null && <> · {viewsText(views)}</>}
@@ -136,7 +136,7 @@ function NewsList() {
   const asked = weeks.find((w) => w.season === askedSeason && String(w.week) === params.get("week"));
   const value = asked ? asked.key : "all";
   const stories = asked ? NEWS.filter((s) => s.season === asked.season && s.week === asked.week) : NEWS;
-  const label = (w) => (manySeasons ? `S${w.season} · ${w.name}` : w.name);
+  const label = (w) => (manySeasons ? `S${w.season - 1} · ${w.name}` : w.name);
 
   function pick(key) {
     const next = new URLSearchParams(params);

@@ -24,7 +24,7 @@ import DialogActions from "@mui/material/DialogActions";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { useAuth } from "../context/AuthContext";
 import { useFlash } from "../context/FlashContext";
-import { compute, currentSeason } from "../lib/standings";
+import { compute, currentSeason, seasonName } from "../lib/standings";
 import { RATING_DEFAULTS } from "../lib/rating";
 import { fmtDate, fmtDay, nextColor, ord } from "../lib/constants";
 import { groupBatches, useAdminData } from "../lib/accountData";
@@ -316,24 +316,24 @@ function StartSeason({ league }) {
   async function start() {
     const { n, err } = checkSettings({
       ...settingsDraft(league),
-      currentSeason: now + 1, season: `Season ${now + 1}`, rankBy,
+      currentSeason: now + 1, season: seasonName(now + 1), rankBy,
       // The season that's ending keeps the ranking rule it was played under.
       seasonRankBy: { ...(league.seasonRankBy || {}), [now]: league.rankBy === "rating" ? "rating" : "pct" },
     });
     if (err) { setError(err); return; }
-    if (await run(sb.rpc("save_settings", { p_settings: n }), `Season ${now + 1} has started`)) setOpen(false);
+    if (await run(sb.rpc("save_settings", { p_settings: n }), `${seasonName(now + 1)} has started`)) setOpen(false);
   }
   return (
     <>
-      <Button variant="outlined" onClick={() => setOpen(true)}>Start Season {now + 1}…</Button>
+      <Button variant="outlined" onClick={() => setOpen(true)}>Start {seasonName(now + 1)}…</Button>
       <Dialog open={open} onClose={() => !busy && setOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Start Season {now + 1}?</DialogTitle>
+        <DialogTitle>Start {seasonName(now + 1)}?</DialogTitle>
         <DialogContent sx={{ display: "grid", gap: 2 }}>
           <Typography variant="body2">
-            New cups go into Season {now + 1} and the standings start empty. Season {now}'s cups, standings and records stay on Schedule and Stats under its season.
+            New cups go into {seasonName(now + 1)} and the standings start empty. {seasonName(now)}'s cups, standings and records stay on Schedule and Stats under its season.
             {" "}Ratings carry over: everyone starts {Math.round((1 - (Number(league.carryOver ?? RATING_DEFAULTS.carryOver))) * 100)}% of the way back to {league.ratingStart || RATING_DEFAULTS.ratingStart}.
           </Typography>
-          <TextField select size="small" label={`Rank Season ${now + 1} by`} value={rankBy} onChange={(e) => setRankBy(e.target.value)}>
+          <TextField select size="small" label={`Rank ${seasonName(now + 1)} by`} value={rankBy} onChange={(e) => setRankBy(e.target.value)}>
             <MenuItem value="rating">Skill rating</MenuItem>
             <MenuItem value="pct">Points percentage</MenuItem>
           </TextField>
@@ -341,7 +341,7 @@ function StartSeason({ league }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setOpen(false); setError(""); }} disabled={busy}>Cancel</Button>
-          <Button variant="contained" onClick={start} disabled={busy}>{busy ? "Starting…" : `Start Season ${now + 1}`}</Button>
+          <Button variant="contained" onClick={start} disabled={busy}>{busy ? "Starting…" : `Start ${seasonName(now + 1)}`}</Button>
         </DialogActions>
       </Dialog>
     </>
@@ -383,7 +383,7 @@ function SettingsEditor({ league }) {
         <TextField size="small" type="number" label="Wild card play-in racers" value={cur.playInRacers} onChange={set("playInRacers")} inputProps={{ min: 0, step: 1 }}
           helperText={Number(cur.playInRacers) >= 2 ? `Top ${Number(cur.playoffSpots) - 1} are in; ${cur.playoffSpots}–${Number(cur.playoffSpots) + Number(cur.playInRacers) - 1} race for the last spot` : "0 = no play-in"} />
       </Box>
-      <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.125rem", color: colors.muted }}>Ranking and rating (season {cur.currentSeason})</Typography>
+      <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.125rem", color: colors.muted }}>Ranking and rating ({seasonName(cur.currentSeason)})</Typography>
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, minmax(0,1fr))" } }}>
         <TextField select size="small" label="Rank this season by" value={cur.rankBy} onChange={set("rankBy")}>
           <MenuItem value="pct">Points percentage</MenuItem>

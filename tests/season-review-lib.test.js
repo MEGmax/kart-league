@@ -68,7 +68,7 @@ describe("a racer's review", () => {
       const r = seasonReview({ m, h, players: st.players, player: player(p.name), comments: [], season: 1 });
       if (!r) continue;
       const { subject, html, text } = newsletterEmail(reviewIssue(r, issue));
-      expect(subject).toMatch(/, your Season 1 in review$/);
+      expect(subject).toMatch(/, your Season 0 in review$/);
       expect(text).not.toMatch(/undefined|NaN|null|\[object/);
       expect(html).toContain("{{unsubscribe}}");
       expect(text).toContain("IN THE COMMENTS");

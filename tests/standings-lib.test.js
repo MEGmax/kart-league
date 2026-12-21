@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compute, normalize, seasonPlan } from "../src/lib/standings.js";
+import { compute, normalize, seasonName, seasonPlan } from "../src/lib/standings.js";
 import { RACE_POINTS } from "../src/lib/constants.js";
 import season1 from "./fixtures/season1.json";
 
@@ -147,5 +147,12 @@ describe("rating tiebreakers (ratings held level with K = 0)", () => {
   });
   it("and finally by name", () => {
     expect(run([{ a: 30, b: 30 }])).toEqual(["a", "b"]);
+  });
+});
+
+describe("seasonName", () => {
+  it("calls the trial season (stored 1) Season 0, and every later season one lower than stored", () => {
+    expect([1, 2, 3].map(seasonName)).toEqual(["Season 0", "Season 1", "Season 2"]);
+    expect(seasonName("2")).toBe("Season 1");
   });
 });

@@ -29,9 +29,9 @@ export const NEWSLETTERS = [
     personal: "season-review",
     season: 1,
     date: "2026-12-17",
-    subject: "Your Season 1 in review",
-    preheader: "Your numbers, your headlines and what you said: your Season 1 in one email.",
-    kicker: "Season 1 · Your season in review",
+    subject: "Your Season 0 in review",
+    preheader: "Your numbers, your headlines and what you said: your Season 0 in one email.",
+    kicker: "Season 0 · Your season in review",
     title: "Your season in review",
     blocks: [],
   },
@@ -40,11 +40,11 @@ export const NEWSLETTERS = [
     date: "2026-12-17",
     subject: "Playoff Sunday: six racers, one title",
     preheader: "The field, how the night works, the nunchuck ban, and the two racers who've beaten Gerrard.",
-    kicker: "Playoff edition · Season 1",
+    kicker: "Playoff edition · Season 0",
     title: "It all comes down to Sunday",
     blocks: [
       { p: "Hi {{name}}," },
-      { p: "Five weeks, 24 cups and eight racers later, the regular season is over and the standings are locked. On Sunday, December 20, six of them race for the Season 1 title. The play-in, the semifinals and the final all happen that night, and every round is a single cup." },
+      { p: "Five weeks, 24 cups and eight racers later, the regular season is over and the standings are locked. On Sunday, December 20, six of them race for the Season 0 title. The play-in, the semifinals and the final all happen that night, and every round is a single cup." },
       { h: "The field" },
       {
         table: {

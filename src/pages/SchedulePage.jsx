@@ -13,7 +13,7 @@ import Alert from "@mui/material/Alert";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { localDate, nextEvent, pastNights, splitEvents } from "../lib/events";
-import { compute, currentSeason, liveCups } from "../lib/standings";
+import { compute, currentSeason, liveCups, seasonName } from "../lib/standings";
 import { DEMO } from "../lib/demo";
 import { colors } from "../theme";
 import { Loading, PageTitle, SectionTitle, plural } from "../components/PageBits";
@@ -131,7 +131,7 @@ export default function SchedulePage() {
   const p = m.plan;
   const summary = isCurrent && !demo
     ? `${p.seasonDone ? "Regular season complete" : `Week ${p.current} of ${p.seasonWeeks}`} · ${p.played} of ${plural(p.total, "cup")} raced`
-    : `${seasons.length > 1 ? `Season ${season} · ` : ""}${plural(m.cups.length, "cup")} over ${plural(nights.length, "night")}`;
+    : `${seasons.length > 1 ? `${seasonName(season)} · ` : ""}${plural(m.cups.length, "cup")} over ${plural(nights.length, "night")}`;
 
   return (
     <Container maxWidth="lg">
