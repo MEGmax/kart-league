@@ -4,7 +4,7 @@ import { compute, normalize } from "../src/lib/standings.js";
 import { headToHead } from "../src/lib/rivals.js";
 import { NEWS } from "../src/lib/news.js";
 import { NEWSLETTERS, newsletterEmail } from "../src/lib/newsletters.js";
-import { commentsFor, firstNames, newsFor, reviewIssue, seasonReview } from "../src/lib/seasonReview.js";
+import { commentsFor, firstNames, newsFor, playoffText, reviewIssue, seasonReview } from "../src/lib/seasonReview.js";
 import season1 from "./fixtures/season1.json";
 
 const st = normalize(season1);
@@ -82,5 +82,45 @@ describe("a racer's review", () => {
     const facts = reviewIssue(r, issue).blocks.find((b) => b.facts).facts;
     const best = facts.find(([k]) => k === "Best record against" || k === "Closest matchup");
     if (best && r.bestVs.w <= r.bestVs.l) expect(best[0]).toBe("Closest matchup");
+  });
+});
+
+describe("the playoffs in a racer's review", () => {
+  // The real fixture's regular season, plus a 4-racer bracket after it (week 6): two semifinals, then the final.
+  const L = { ...st.league, playoffSpots: 4, playInRacers: 0 };
+  const top = m.ranked.slice(0, 4).map((r) => r.player);
+  let n = 0;
+  const cup = (rows) => ({ id: `po${++n}`, cup: `Playoff ${n}`, date: "2026-12-20", week: 6, season: 1, max: 60, status: "complete", addedAt: 1e13 + n, maps: [],
+    results: rows.map(([p, pts], i) => ({ rid: `r${i}`, p: p.id, pts, character: "Mario" })) });
+  const po = normalize({ ...season1, league: L, cups: season1.cups.concat([
+    cup([[top[0], 60], [top[3], 40]]), cup([[top[1], 50], [top[2], 55]]), cup([[top[0], 57], [top[2], 45]]),
+  ]) });
+  const pm = compute(po, { season: 1 });
+  const ph = headToHead(pm);
+  const review = (p) => seasonReview({ m: pm, h: ph, players: po.players, player: { ...p, userId: null }, comments: null, season: 1, league: L });
+
+  it("keeps the regular-season ranking: playoff cups don't change who qualifies", () => {
+    expect(pm.ranked.map((r) => r.player.id)).toEqual(m.ranked.map((r) => r.player.id));
+  });
+
+  it("names the champion, with the rounds and the trophy", () => {
+    const r = review(top[0]);
+    expect(r.playoffs).toMatchObject({ made: "direct", champion: true, rounds: [{ round: "Semifinals", pts: 60, won: true }, { round: "Final", pts: 57, won: true }] });
+    expect(playoffText(r.playoffs, { seasonLabel: "Season 0", trophy: "the Golden Mushroom" }))
+      .toMatch(/^You won the semifinal 60–40 against .+, then won the final 57–45 against .+\. You're the Season 0 champion, and the Golden Mushroom is yours\.$/);
+    const out = reviewIssue(r, { ...issue, trophy: "the Golden Mushroom" });
+    expect(out.blocks[1].p).toMatch(/^Season 0 is in the books, and you're its champion\./);
+    expect(out.blocks.some((b) => b.h === "Your playoffs")).toBe(true);
+  });
+
+  it("tells the others how far they got, and leaves it out for racers who weren't in them", () => {
+    expect(playoffText(review(top[2]).playoffs)).toMatch(/^In the playoffs, you won the semifinal 55–50 against .+, then lost the final 45–57 to .+\.$/);
+    expect(playoffText(review(top[3]).playoffs)).toMatch(/^In the playoffs, you lost the semifinal 40–60 to .+\.$/);
+    const out = pm.ranked.slice(4).concat(pm.unranked)[0];
+    if (out) expect(playoffText(review(out.player).playoffs)).toBeNull();
+  });
+
+  it("has no playoffs part in a season without playoff cups", () => {
+    expect(seasonReview({ m, h, players: st.players, player: player("gsote"), comments: null, season: 1, league: L }).playoffs).toBeNull();
   });
 });

@@ -11,7 +11,8 @@ const longDate = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday:
 // same numbers the Playoffs page uses: the week and the cups raced. The league's racers (`racers`: their main
 // characters, leader first) race 3D karts along the stripe, under the text so they never hide it.
 export default function Hero({ league, plan, next, racers = [] }) {
-  const { seasonWeeks: W, current, played, seasonDone, justFinished } = plan;
+  const { seasonWeeks: W, current, seasonDone, justFinished, playoffs = 0 } = plan;
+  const played = plan.played + playoffs;
   const status = seasonDone ? "Regular season complete"
     : next ? `Next night ${longDate(next.startsAt)}`
     : justFinished ? `Week ${justFinished} complete`
@@ -26,7 +27,7 @@ export default function Hero({ league, plan, next, racers = [] }) {
             {league.name}
           </Typography>
           <Typography sx={{ mt: 1.5, fontSize: "1.0625rem", fontWeight: 500 }}>
-            <b>{league.season ? `${league.season} · ` : ""}Week {current} of {W}</b> · {played} cup{played === 1 ? "" : "s"} raced
+            <b>{league.season ? `${league.season} · ` : ""}{playoffs ? "Playoffs" : `Week ${current} of ${W}`}</b> · {played} cup{played === 1 ? "" : "s"} raced
           </Typography>
           {status && <Typography sx={{ fontSize: "1.0625rem", fontWeight: 500 }}>{status}</Typography>}
         </Box>

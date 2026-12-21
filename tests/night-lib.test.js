@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSave, buildSubmissions, canMerge, cellPoints, emptyCell, matchPhotoRows, mergeRacers, newCup, newNight, newRacer,
   nightFromCup, nightFromEvent, nightFromSubmissions, validateNight,
+  suggestWeek, weekOptions,
 } from "../src/lib/night.js";
 import { normalize } from "../src/lib/standings.js";
 import { BUILTIN_CUPS } from "../src/lib/constants.js";
@@ -203,5 +204,23 @@ describe("someone who switched character between cups", () => {
     const inCup2 = m.racers.map((r) => ({ ...r, character: (m.cups[1].cells[r.key] || {}).character || r.character }));
     const { matches } = matchPhotoRows(inCup2, [{ character: "Donkey Kong", points: 35, human: true, name: "" }], state.players);
     expect(Object.keys(matches)).toEqual([mario.key]);
+  });
+});
+
+describe("the week a cup goes in", () => {
+  const L = { seasonWeeks: 2, cupsPerWeek: 2, currentSeason: 1 };
+  const cup = (week, date) => ({ id: `${week}${date}`, week, date, season: 1, results: [] });
+  it("moves on once a week is full, and to the playoffs after the last week", () => {
+    expect(suggestWeek({ league: L, cups: [cup(1, "a"), cup(1, "a")] })).toBe(2);
+    expect(suggestWeek({ league: L, cups: [cup(1, "a"), cup(1, "a"), cup(2, "b")] })).toBe(2);
+    expect(suggestWeek({ league: L, cups: [cup(1, "a"), cup(1, "a"), cup(2, "b"), cup(2, "b")] })).toBe(3);
+    expect(suggestWeek({ league: L, cups: [cup(1, "a"), cup(1, "a"), cup(2, "b"), cup(2, "b"), cup(3, "c")] })).toBe(3);
+  });
+  it("keeps a night that runs over in its week", () => {
+    expect(suggestWeek({ league: L, cups: [cup(1, "a"), cup(1, "a"), cup(2, "b"), cup(2, "b")] }, "b")).toBe(2);
+  });
+  it("offers every regular week, then the playoffs", () => {
+    expect(weekOptions(L, 1)).toEqual([{ value: 1, label: "Week 1" }, { value: 2, label: "Week 2" }, { value: 3, label: "Playoffs" }]);
+    expect(weekOptions(L, 5).map((w) => w.value)).toEqual([1, 2, 3, 5]);
   });
 });

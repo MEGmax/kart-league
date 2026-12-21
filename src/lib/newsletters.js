@@ -28,6 +28,7 @@ export const NEWSLETTERS = [
     slug: "season-1-review",
     personal: "season-review",
     season: 1,
+    trophy: "the Golden Mushroom",
     date: "2026-12-17",
     subject: "Your Season 0 in review",
     preheader: "Your numbers, your headlines and what you said: your Season 0 in one email.",

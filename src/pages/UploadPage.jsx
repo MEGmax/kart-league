@@ -31,7 +31,7 @@ import { photoTakenAt } from "../lib/photoTime";
 import { takeFiles, handOffNight } from "../lib/handoff";
 import { BacklogError } from "../lib/backlog";
 import { alreadySaved, nightFromPhotos } from "../lib/upload";
-import { allTemplates, cellOf, cellPoints, racerName, today, uid, validateNight } from "../lib/night";
+import { allTemplates, cellOf, cellPoints, racerName, today, uid, validateNight, weekOptions } from "../lib/night";
 import { saveNightAsAdmin } from "../lib/saveNight";
 import { BUILTIN_CUPS, UNKNOWN_CUP, ord } from "../lib/constants";
 import { colors } from "../theme";
@@ -302,7 +302,7 @@ export default function UploadPage() {
   const dupes = night ? alreadySaved(night, state) : [];
   const n = night ? night.cups.length : 0;
   const L = state.league;
-  const weeks = Array.from({ length: Math.max(L.seasonWeeks, Number(night && night.week) || 1) }, (_, i) => i + 1);
+  const weeks = weekOptions(L, night && night.week);
   const failedPhotos = items.filter((x) => x.status === "error").length;
   const skipped = built ? built.skipped.length : 0;
 
@@ -398,7 +398,7 @@ export default function UploadPage() {
           <Box component="section" sx={{ pt: 2.5, borderTop: `1px solid ${colors.line}`, display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", sm: "200px 200px 1fr" }, alignItems: "center" }}>
             <TextField size="small" type="date" label="Date raced" value={night.date} onChange={(e) => setNight((x) => ({ ...x, date: e.target.value }))} InputLabelProps={{ shrink: true }} />
             <TextField select size="small" label="Season week" value={night.week} onChange={(e) => setNight((x) => ({ ...x, week: Number(e.target.value) }))}>
-              {weeks.map((w) => <MenuItem key={w} value={w}>Week {w}</MenuItem>)}
+              {weeks.map((w) => <MenuItem key={w.value} value={w.value}>{w.label}</MenuItem>)}
             </TextField>
             <Typography variant="body2" sx={{ color: colors.muted, gridColumn: { xs: "1 / -1", sm: "auto" } }}>
               {n} cup{n === 1 ? "" : "s"} · {night.racers.length} racer{night.racers.length === 1 ? "" : "s"} · out of {night.max} points per cup

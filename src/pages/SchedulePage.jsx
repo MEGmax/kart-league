@@ -13,7 +13,7 @@ import Alert from "@mui/material/Alert";
 import { useAuth } from "../context/AuthContext";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { localDate, nextEvent, pastNights, splitEvents } from "../lib/events";
-import { compute, currentSeason, liveCups, seasonName } from "../lib/standings";
+import { compute, currentSeason, liveCups, seasonName, weekLabel } from "../lib/standings";
 import { DEMO } from "../lib/demo";
 import { colors } from "../theme";
 import { Loading, PageTitle, SectionTitle, plural } from "../components/PageBits";
@@ -43,7 +43,7 @@ function Night({ night, m, st, demo, isAdmin, signedIn, latestId, highlight }) {
         {date && <DateBlock date={date} tone="past" />}
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.375rem", lineHeight: 1.2 }}>
-            {week ? `Week ${week}` : date ? "Cup night" : "No date"}
+            {week ? weekLabel(week, m.plan.seasonWeeks) : date ? "Cup night" : "No date"}
           </Typography>
           <Typography sx={{ color: colors.muted }}>
             {cups.length ? plural(cups.length, "cup") : "No results recorded yet"}{!demo && night.date && !ev ? " · not on the schedule" : ""}
@@ -130,7 +130,7 @@ export default function SchedulePage() {
   const latestId = m.cups.length ? m.cups[m.cups.length - 1].id : null;
   const p = m.plan;
   const summary = isCurrent && !demo
-    ? `${p.seasonDone ? "Regular season complete" : `Week ${p.current} of ${p.seasonWeeks}`} · ${p.played} of ${plural(p.total, "cup")} raced`
+    ? `${p.seasonDone ? "Regular season complete" : `Week ${p.current} of ${p.seasonWeeks}`} · ${p.played} of ${plural(p.total, "cup")} raced${p.playoffs ? ` · ${plural(p.playoffs, "playoff cup")}` : ""}`
     : `${seasons.length > 1 ? `${seasonName(season)} · ` : ""}${plural(m.cups.length, "cup")} over ${plural(nights.length, "night")}`;
 
   return (

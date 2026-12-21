@@ -17,6 +17,7 @@ import TrackImage from "./TrackImage";
 import { plural } from "./PageBits";
 import { ProvisionalBadge, RatingChart, RatingDelta, fmtRating, signed } from "./RatingBits";
 import { headToHead as h2hTable, nemesisAndFavourite } from "../lib/rivals";
+import { weekLabel } from "../lib/standings";
 
 function Section({ title, children }) {
   return (
@@ -173,7 +174,7 @@ export default function RacerDrawer({ s, m, players, onClose }) {
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="body2" noWrap sx={{ fontWeight: 700 }}>#{l.num} {l.cup.cup}</Typography>
                     <Typography variant="caption" sx={{ color: colors.muted }}>
-                      Week {l.cup.week} · {fmtDate(l.cup.date)}{l.chars.length ? ` · ${l.chars.join(", ")}` : ""}
+                      {weekLabel(l.cup.week, m.plan.seasonWeeks)} · {fmtDate(l.cup.date)}{l.chars.length ? ` · ${l.chars.join(", ")}` : ""}
                     </Typography>
                   </Box>
                   <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>{l.rank}{ord(l.rank)}<span style={{ color: colors.muted }}>/{l.field}</span></Typography>

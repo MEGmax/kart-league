@@ -17,7 +17,7 @@ import TableContainer from "@mui/material/TableContainer";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { useAuth } from "../context/AuthContext";
 import { useFlash } from "../context/FlashContext";
-import { liveCups } from "../lib/standings";
+import { liveCups, weekLabel } from "../lib/standings";
 import { fmtDate } from "../lib/constants";
 import { sb, q, dbErr } from "../lib/supabaseClient";
 import { prepImage, PHOTO_FORMAT_ERROR } from "../lib/photos";
@@ -285,7 +285,7 @@ function LiveCup({ cup, state }) {
             <Typography component="h2" sx={{ fontWeight: 700, fontSize: "1.5rem" }}>{cup.cup}</Typography>
             <Chip label="Live" size="small" variant="outlined" sx={{ color: colors.good, borderColor: colors.good }} />
           </Stack>
-          <Typography sx={{ color: colors.muted }}>Week {cup.week} · {fmtDate(cup.date)}</Typography>
+          <Typography sx={{ color: colors.muted }}>{weekLabel(cup.week, state.league.seasonWeeks)} · {fmtDate(cup.date)}</Typography>
         </Box>
       </Stack>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compute, normalize, seasonName, seasonPlan } from "../src/lib/standings.js";
+import { compute, normalize, seasonName, seasonPlan, weekLabel } from "../src/lib/standings.js";
 import { RACE_POINTS } from "../src/lib/constants.js";
 import season1 from "./fixtures/season1.json";
 
@@ -60,6 +60,9 @@ describe("the season's shape", () => {
     expect(seasonPlan({ seasonWeeks: 5, cupsPerWeek: 4 }, { 1: 4, 2: 2 })).toMatchObject({ current: 2, justFinished: null });
     expect(seasonPlan({ seasonWeeks: 5, cupsPerWeek: 4 }, {})).toMatchObject({ current: 1, played: 0, total: 20 });
     expect(seasonPlan({ seasonWeeks: 2, cupsPerWeek: 1 }, { 1: 1, 2: 1 })).toMatchObject({ current: 2, seasonDone: true, left: 0 });
+    // Weeks after the regular season are the playoffs: counted on their own, never "week 3 of 2".
+    expect(seasonPlan({ seasonWeeks: 2, cupsPerWeek: 1 }, { 1: 1, 2: 1, 3: 2 })).toMatchObject({ current: 2, seasonDone: true, played: 2, total: 2, left: 0, playoffs: 2 });
+    expect(seasonPlan({ seasonWeeks: 2, cupsPerWeek: 2 }, { 1: 2, 2: 1, 3: 1 })).toMatchObject({ current: 2, seasonDone: true, left: 0, playoffs: 1 });
   });
 });
 
@@ -154,5 +157,12 @@ describe("seasonName", () => {
   it("calls the trial season (stored 1) Season 0, and every later season one lower than stored", () => {
     expect([1, 2, 3].map(seasonName)).toEqual(["Season 0", "Season 1", "Season 2"]);
     expect(seasonName("2")).toBe("Season 1");
+  });
+});
+
+describe("weekLabel", () => {
+  it("calls the weeks after the regular season the playoffs", () => {
+    expect([1, 5, 6, 7].map((w) => weekLabel(w, 5))).toEqual(["Week 1", "Week 5", "Playoffs", "Playoffs"]);
+    expect(weekLabel(6)).toBe("Week 6");
   });
 });

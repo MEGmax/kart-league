@@ -17,6 +17,7 @@ import { CHARACTERS, fmtDate, ord } from "../lib/constants";
 import { uid } from "../lib/night";
 import { sb, q, dbErr } from "../lib/supabaseClient";
 import { useUnclaimed } from "../lib/unclaimed";
+import { weekLabel } from "../lib/standings";
 import { colors } from "../theme";
 import CupIcon from "./CupIcon";
 import CharacterFace from "./CharacterFace";
@@ -103,7 +104,8 @@ function ClaimForm({ u, also, mine, onDone }) {
 }
 
 export default function UnclaimedResults() {
-  const { reload } = useLeagueData();
+  const { reload, state } = useLeagueData();
+  const seasonWeeks = state ? state.league.seasonWeeks : null;
   const flash = useFlash();
   const { items, waiting, mine, pendingFor, claimable } = useUnclaimed();
   const [open, setOpen] = useState(null);
@@ -149,9 +151,9 @@ export default function UnclaimedResults() {
 
       <Box sx={{ display: "grid", columnGap: 6, rowGap: 3, gridTemplateColumns: { xs: "minmax(0,1fr)", md: nights.length > 1 ? "repeat(2, minmax(0,1fr))" : "minmax(0,1fr)" } }}>
         {nights.map((n) => (
-          <Box key={n.date} component="section" aria-label={`Week ${n.week}, ${fmtDate(n.date)}`} sx={{ minWidth: 0 }}>
+          <Box key={n.date} component="section" aria-label={`${weekLabel(n.week, seasonWeeks)}, ${fmtDate(n.date)}`} sx={{ minWidth: 0 }}>
             <Typography component="h3" sx={{ fontWeight: 700, pb: 0.75, borderBottom: `1px solid ${colors.rule}` }}>
-              Week {n.week} · {fmtDate(n.date)}
+              {weekLabel(n.week, seasonWeeks)} · {fmtDate(n.date)}
             </Typography>
             {n.cups.map((c) => (
               <Box key={c.cup.id}>

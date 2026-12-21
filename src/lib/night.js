@@ -26,14 +26,32 @@ export function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// The current week of the current season, or the next one once this week has its full count of cups.
-export function suggestWeek(state) {
+// The week a new cup most likely belongs to: the week of the season's cups already raced on `date` (a night
+// that runs over stays in its week), else the current week, or the next one once this week has its full
+// count of cups. After the last regular week is full, that's the playoffs (the week after seasonWeeks).
+export function suggestWeek(state, date) {
   if (!state || !state.cups.length) return 1;
   const L = state.league, byWeek = {};
   const season = Math.max(1, Number(L.currentSeason) || 1);
+  const W = Math.max(1, Number(L.seasonWeeks) || 5);
+  const mine = state.cups.filter((c) => (c.season || 1) === season);
+  const same = date ? mine.find((c) => c.date === date) : null;
+  if (same) return Number(same.week) || 1;
   let cur = 1;
-  state.cups.filter((c) => (c.season || 1) === season).forEach((c) => { byWeek[c.week] = (byWeek[c.week] || 0) + 1; if (c.week > cur) cur = c.week; });
-  return (byWeek[cur] || 0) >= L.cupsPerWeek && cur < L.seasonWeeks ? cur + 1 : cur;
+  mine.forEach((c) => { byWeek[c.week] = (byWeek[c.week] || 0) + 1; if (c.week > cur) cur = c.week; });
+  if (cur > W) return cur;
+  return (byWeek[cur] || 0) >= L.cupsPerWeek ? cur + 1 : cur;
+}
+
+// The Season week choices on Add and Upload: every regular week, then the playoffs (the week after
+// seasonWeeks; ratings don't move there), plus `week` itself if it's later still.
+export function weekOptions(league, week) {
+  const W = Math.max(1, Number(league && league.seasonWeeks) || 5);
+  const out = Array.from({ length: W }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }));
+  out.push({ value: W + 1, label: "Playoffs" });
+  const w = Number(week) || 1;
+  if (w > W + 1) out.push({ value: w, label: `Week ${w}` });
+  return out;
 }
 
 export function allTemplates(state) {
@@ -110,7 +128,7 @@ export function cupFromTemplate(t) {
 
 export function newNight(state, mode) {
   return {
-    mode, date: today(), week: suggestWeek(state), max: (state && state.league.defaultMax) || 60, notes: "",
+    mode, date: today(), week: suggestWeek(state, today()), max: (state && state.league.defaultMax) || 60, notes: "",
     entry: "totals", racers: [newRacer()], cups: [],
   };
 }

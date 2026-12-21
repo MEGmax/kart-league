@@ -6,6 +6,12 @@ export function currentSeason(league) {
   return Math.max(1, Math.round(Number(league && league.currentSeason) || 1));
 }
 
+// What a cup's week is called: "Week N", or "Playoffs" for the weeks after the regular season.
+export function weekLabel(week, seasonWeeks) {
+  const w = Number(week) || 1, W = Number(seasonWeeks) || Infinity;
+  return w > W ? "Playoffs" : `Week ${w}`;
+}
+
 // What a season is called. Seasons are stored from 1, but the first (stored 1) was the league's trial run and is
 // called Season 0, so every season shows one lower than it is stored: stored 2 is "Season 1", and so on.
 // Only the name changes: ?season=N, cups.season and league.settings.currentSeason keep the stored number.
@@ -92,7 +98,7 @@ export function compute(st, opts = {}) {
 
   const byId = new Map(), chars = {}, unclaimed = [], byWeek = {};
   st.players.forEach((p) => byId.set(p.id, {
-    player: p, cp: 0, pts: 0, max: 0, wins: 0, pods: 0, finSum: 0, best: null,
+    player: p, cp: 0, regCp: 0, pts: 0, max: 0, wins: 0, pods: 0, finSum: 0, best: null,
     log: [], trend: [], charSeq: [], rc: 0, rposSum: 0, raceWins: 0, maps: {},
     top3: 0, r4: { n: 0, pts: 0 }, r13: { n: 0, pts: 0 }, comebacks: 0, lastAmongHumans: 0,
   }));
@@ -103,6 +109,9 @@ export function compute(st, opts = {}) {
     if (cupWin) cs.cupWins++;
   }
   const cupInfo = new Map();
+  // Playoff cups (weeks after seasonWeeks) count everywhere except qualifying: only playoff racers race them.
+  const lastRegular = Number(L.seasonWeeks) || Infinity;
+  const isRegular = (c) => (Number(c.week) || 1) <= lastRegular;
   cups.forEach((c, i) => {
     byWeek[c.week] = (byWeek[c.week] || 0) + 1;
     const max = Number(c.max) || L.defaultMax;
@@ -132,7 +141,7 @@ export function compute(st, opts = {}) {
       }
       if (!r.p) { unclaimed.push({ cup: c, num: i + 1, r, max, field: res.length }); return; }
       const s = byId.get(r.p);
-      s.cp++; s.pts += r.pts; s.max += max;
+      s.cp++; if (isRegular(c)) s.regCp++; s.pts += r.pts; s.max += max;
       if (r.rank === 1) s.wins++;
       if (r.rank <= 3) s.pods++;
       const claimed = res.filter((x) => x.p);
@@ -164,7 +173,8 @@ export function compute(st, opts = {}) {
   const rankBy = season === "all" ? "pct" : rankByFor(L, season);
   const rated = season === "all" ? null : seasonRatings(st, season);
   const cfg = ratingSettings(L);
-  const need = total ? Math.max(1, Math.ceil((L.minParticipation / 100) * total)) : 0;
+  const regularHeld = cups.filter(isRegular).length;
+  const need = regularHeld ? Math.max(1, Math.ceil((L.minParticipation / 100) * regularHeld)) : 0;
   const minCups = rankBy === "rating" ? Math.max(need, cfg.provisional) : need;
   // League nights (dates raced) this season, oldest first, for attendance streaks and "since last night".
   const nights = Array.from(new Set(cups.map((c) => c.date || ""))).sort();
@@ -174,7 +184,7 @@ export function compute(st, opts = {}) {
   const rows = Array.from(byId.values()).map((s) => {
     s.pct = s.max ? s.pts / s.max : 0;
     s.avg = s.cp ? s.finSum / s.cp : null;
-    s.qualified = s.cp > 0 && s.cp >= minCups;
+    s.qualified = s.regCp > 0 && s.regCp >= minCups;
     rateRow(s, { rated, cfg, cupInfo, nights, lastNight, total });
     s.upsets = upsetList.filter((u) => u.winner === s.player.id).length;
     s.avgPtsCup = s.cp ? s.pts / s.cp : null;
@@ -290,14 +300,16 @@ function rateRow(s, { rated, cfg, cupInfo, nights, lastNight, total }) {
 
 // The season's shape, in one place, for everything that counts cups: seasonWeeks weeks of cupsPerWeek
 // cups each, except that a week that ran over keeps the cups it actually had. The current week is the
-// next one once a week has its full count of cups (and the season isn't over).
+// next one once a week has its full count of cups (and the season isn't over). Weeks after seasonWeeks are the
+// playoffs: `playoffs` counts their cups, and played/total/weeks are the regular season's.
 export function seasonPlan(league, byWeek) {
   const W = Math.max(1, Number(league.seasonWeeks) || 5);
   const per = Math.max(1, Number(league.cupsPerWeek) || 4);
-  const lastWeek = Math.max(W, ...Object.keys(byWeek).map(Number));
   const weeks = [];
   let played = 0, total = 0;
-  for (let w = 1; w <= lastWeek; w++) {
+  // Cups in weeks after the regular season are the playoffs: counted on their own, not as more weeks.
+  const playoffs = Object.keys(byWeek).map(Number).filter((w) => w > W).reduce((a, w) => a + byWeek[w], 0);
+  for (let w = 1; w <= W; w++) {
     const n = byWeek[w] || 0;
     weeks.push({ week: w, played: n, slots: Math.max(per, n) });
     played += n;
@@ -306,11 +318,11 @@ export function seasonPlan(league, byWeek) {
   const playedWeeks = weeks.filter((x) => x.played > 0).map((x) => x.week);
   const latest = playedWeeks.length ? Math.max(...playedWeeks) : 0;
   const latestDone = latest > 0 && (byWeek[latest] || 0) >= per;
-  const seasonDone = latest >= W && latestDone;
+  const seasonDone = (latest >= W && latestDone) || playoffs > 0;
   const current = !latest ? 1 : latestDone && !seasonDone ? latest + 1 : latest;
   return {
-    weeks, perWeek: per, seasonWeeks: W, played, total, left: Math.max(0, total - played),
-    current, seasonDone,
+    weeks, perWeek: per, seasonWeeks: W, played, total, left: seasonDone ? 0 : Math.max(0, total - played),
+    current: seasonDone ? W : current, seasonDone, playoffs,
     // The week just finished, when the current week hasn't started yet.
     justFinished: latestDone && current > latest ? latest : null,
   };

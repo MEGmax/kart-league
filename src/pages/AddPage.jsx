@@ -23,7 +23,7 @@ import { mapSub } from "../lib/accountData";
 import { isOver, formatEventWhen, cupLabel } from "../lib/events";
 import {
   buildSubmissions, cellOf, cellPoints, draftForStorage, newNight, nightFromCup, nightFromEvent,
-  nightFromSubmissions, positionClashes, uid, validateNight,
+  nightFromSubmissions, positionClashes, uid, validateNight, weekOptions,
 } from "../lib/night";
 import { BacklogError, nightFromBacklog } from "../lib/backlog";
 import { saveNightAsAdmin } from "../lib/saveNight";
@@ -185,7 +185,7 @@ export default function AddPage() {
 
   const L = state.league;
   const singleCup = mode === "edit";
-  const weeks = Array.from({ length: Math.max(L.seasonWeeks, Number(night.week) || 1) }, (_, i) => i + 1);
+  const weeks = weekOptions(L, night.week);
   const totalResults = night.cups.reduce((a, c) => a + night.racers.filter((r) => cellPoints(cellOf(c, r.key), night.entry) !== null).length, 0);
   const n = night.cups.length;
 
@@ -322,7 +322,7 @@ export default function AddPage() {
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, minmax(0,1fr))" } }}>
             <TextField size="small" type="date" label="Date raced" value={night.date} onChange={(e) => set({ date: e.target.value })} InputLabelProps={{ shrink: true }} />
             <TextField select size="small" label="Season week" value={night.week} onChange={(e) => set({ week: Number(e.target.value) })}>
-              {weeks.map((w) => <MenuItem key={w} value={w}>Week {w}</MenuItem>)}
+              {weeks.map((w) => <MenuItem key={w.value} value={w.value}>{w.label}</MenuItem>)}
             </TextField>
             {night.entry === "totals" && (
               <TextField size="small" type="number" label="Max points per cup" value={night.max} onChange={(e) => set({ max: e.target.value })}

@@ -40,7 +40,7 @@ export function useSeasonReviews(season, enabled = true) {
     const h = headToHead(m);
     return m.ranked.concat(m.unranked)
       .map((s) => s.player)
-      .map((player) => ({ player, review: seasonReview({ m, h, players: state.players, player, comments: comments || null, season }) }))
+      .map((player) => ({ player, review: seasonReview({ m, h, players: state.players, player, comments: comments || null, season, league: state.league }) }))
       .filter((x) => x.review);
   }, [enabled, state, comments, season]);
 }

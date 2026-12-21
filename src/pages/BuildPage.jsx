@@ -20,7 +20,7 @@ import { formatEventWhen, nextEvent } from "../lib/events";
 import { useTrackVotes } from "../lib/trackVotes";
 import { drawTracks, trackCounts } from "../lib/tracks";
 import Chip from "@mui/material/Chip";
-import { suggestWeek, today, uid } from "../lib/night";
+import { suggestWeek, today, uid, weekOptions } from "../lib/night";
 import { currentSeason } from "../lib/standings";
 import { sb, q, dbErr } from "../lib/supabaseClient";
 import { colors } from "../theme";
@@ -59,7 +59,7 @@ export default function BuildPage() {
     );
   }
 
-  const build = b || { name: `Cup ${state.cups.length + 1}`, week: suggestWeek(state), date: today(), maps: ["", "", "", ""], templateId: "" };
+  const build = b || { name: `Cup ${state.cups.length + 1}`, week: suggestWeek(state, today()), date: today(), maps: ["", "", "", ""], templateId: "" };
   const templates = state.templates || [];
   function set(p) { setB({ ...build, ...p }); setConfirm(false); setError(""); }
   function applyTemplate(id) {
@@ -67,7 +67,7 @@ export default function BuildPage() {
     if (!t) { set({ templateId: "" }); return; }
     set({ templateId: t.id, name: t.name, maps: t.maps.slice() });
   }
-  const weeks = Array.from({ length: Math.max(state.league.seasonWeeks, build.week) }, (_, i) => i + 1);
+  const weeks = weekOptions(state.league, build.week);
   // Track coverage this season: tracks no cup has used yet (cups being raced count as used).
   const season = currentSeason(state.league);
   const seasonCups = state.cups.filter((c) => (c.season || 1) === season);
@@ -160,7 +160,7 @@ export default function BuildPage() {
           </TextField>
           <TextField size="small" label="Cup name" value={build.name} inputProps={{ maxLength: 40 }} onChange={(e) => set({ name: e.target.value })} />
           <TextField select size="small" label="Week" value={build.week} onChange={(e) => set({ week: Number(e.target.value) })}>
-            {weeks.map((w) => <MenuItem key={w} value={w}>Week {w}</MenuItem>)}
+            {weeks.map((w) => <MenuItem key={w.value} value={w.value}>{w.label}</MenuItem>)}
           </TextField>
           <TextField size="small" type="date" label="Date" value={build.date} onChange={(e) => set({ date: e.target.value })} InputLabelProps={{ shrink: true }} />
         </Box>

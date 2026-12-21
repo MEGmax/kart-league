@@ -6,6 +6,7 @@ import { NEWS } from "./news.js";
 import { playerSheet } from "./playerStats.js";
 import { playerSlug, seasonName } from "./standings.js";
 import { plainText } from "./mentions.js";
+import { playoffPicture, roundName } from "./playoffs.js";
 
 const ordinal = (n) => {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
@@ -55,10 +56,39 @@ export function commentsFor(userId, comments, news = NEWS) {
   };
 }
 
+// A racer's playoffs: the cups after the regular season (weeks after seasonWeeks) they raced, in order, each
+// with its round and the other league racers' scores, or null when the season had no playoff cups. The last
+// playoff cup is the final; one raced only by the play-in racers is the play-in; the rest are bracket rounds
+// in order. made: how they were in the playoff field ("direct", "play-in" or null).
+export function playoffRun(m, league, playerId) {
+  const W = Number(league && league.seasonWeeks) || Infinity;
+  const cups = m.cups.filter((c) => (Number(c.week) || 1) > W);
+  if (!cups.length) return null;
+  const pic = playoffPicture(m.ranked, league);
+  const playIn = new Set(pic.playIn.map((r) => r.player.id));
+  const made = playIn.has(playerId) ? "play-in" : pic.direct.some((r) => r.player.id === playerId) ? "direct" : null;
+  const last = cups[cups.length - 1];
+  const rounds = [];
+  let k = 0;
+  for (const c of cups) {
+    const res = m.cupInfo.get(c.id).res.filter((r) => r.p);
+    const me = res.find((r) => r.p === playerId);
+    if (!me) continue;
+    let round;
+    if (c === last) round = "Final";
+    else if (playIn.size && res.every((r) => playIn.has(r.p))) round = "Play-in";
+    else { k += 1; round = roundName(Math.max(1, pic.size / 2 ** k)); }
+    const tied = res.filter((r) => r.pts === me.pts).length > 1;
+    rounds.push({ cupId: c.id, round, pts: me.pts, rank: me.rank, won: me.rank === 1 && !tied, tied, others: res.filter((r) => r !== me).map((r) => ({ id: r.p, pts: r.pts })) });
+  }
+  const champion = rounds.length > 0 && rounds[rounds.length - 1].round === "Final" && rounds[rounds.length - 1].won;
+  return { made, rounds, champion };
+}
+
 // Everything one racer's review says, or null if they didn't race this season. comments: null when they
 // can't be read (signed out), which leaves the comments part out.
 //   m: compute(state, { season }); h: headToHead(m); player: a state.players entry.
-export function seasonReview({ m, h, players, player, comments = [], season, news = NEWS }) {
+export function seasonReview({ m, h, players, player, comments = [], season, league = null, news = NEWS }) {
   const sheet = playerSheet(m, h, player.id);
   if (!sheet) return null;
   const s = m.byId.get(player.id);
@@ -86,7 +116,36 @@ export function seasonReview({ m, h, players, player, comments = [], season, new
     stories: inNews.stories,
     quotes: inNews.quotes,
     comments: comments == null ? null : commentsFor(player.userId, comments, news),
+    playoffs: league ? named(playoffRun(m, league, player.id), nameOf) : null,
   };
+}
+
+const named = (run, nameOf) => run && { ...run, rounds: run.rounds.map((x) => ({ ...x, others: x.others.map((o) => ({ ...o, name: nameOf(o.id) })) })) };
+
+// "the semifinal" from roundName()'s "Semifinals".
+const roundText = (round) => (round === "Play-in" ? "the play-in" : `the ${round.toLowerCase().replace(/s$/, "")}`);
+
+// One playoff cup in words: "won the semifinal 57–51 against Alicia (licia)".
+function roundLine(x) {
+  const r = roundText(x.round);
+  if (x.others.length === 1) {
+    const o = x.others[0];
+    if (x.tied) return `tied ${r} ${x.pts}–${o.pts} with ${o.name}`;
+    return x.won ? `won ${r} ${x.pts}–${o.pts} against ${o.name}` : `lost ${r} ${x.pts}–${o.pts} to ${o.name}`;
+  }
+  const best = x.others.slice().sort((a, b) => b.pts - a.pts)[0];
+  return x.won ? `won ${r} with ${x.pts}, ahead of ${x.others.map((o) => `${o.name} (${o.pts})`).join(" and ")}`
+    : `finished ${ordinal(x.rank)} in ${r} with ${x.pts}, behind ${best.name} (${best.pts})`;
+}
+
+// The playoffs paragraph, or null for a racer who wasn't in them (or a season without playoff cups).
+export function playoffText(run, { seasonLabel, trophy } = {}) {
+  if (!run || (!run.rounds.length && !run.made)) return null;
+  if (!run.rounds.length) return `You made the ${run.made === "play-in" ? "play-in" : "playoffs"}, but didn't race on playoff night.`;
+  const lines = run.rounds.map(roundLine);
+  const said = lines.length === 1 ? lines[0] : `${lines.slice(0, -1).join(", ")}, then ${lines[lines.length - 1]}`;
+  if (run.champion) return `You ${said}. You're the ${seasonLabel} champion${trophy ? `, and ${trophy} is yours` : ""}.`;
+  return `In the playoffs, you ${said}.`;
 }
 
 // The review as a newsletter issue for newsletterEmail(): the same look as every other issue.
@@ -94,7 +153,7 @@ export function reviewIssue(r, issue) {
   const x = r.sheet;
   const blocks = [{ p: "Hi {{name}}," }];
   blocks.push({
-    p: `${seasonName(r.season)} is in the books. You raced ${x.cups} of its ${x.held} cups${r.rank ? ` and finished ${ordinal(r.rank)} of the ${r.ranked} ranked racers` : ""}. Here's your season: the numbers, the headlines and what you had to say.`,
+    p: `${seasonName(r.season)} is in the books${r.playoffs && r.playoffs.champion ? ", and you're its champion" : ""}. You raced ${x.cups} of its ${x.held} cups${r.rank ? ` and finished ${ordinal(r.rank)} of the ${r.ranked} ranked racers` : ""}. Here's your season: the numbers, the headlines and what you had to say.`,
   });
 
   blocks.push({ h: "Your numbers" });
@@ -120,6 +179,12 @@ export function reviewIssue(r, issue) {
   // matchup": a winning worst means the best is winning too.
   if (r.worstVs) rows.push([r.worstVs.w > r.worstVs.l ? "Closest matchup" : "Toughest opponent", `${r.worstVs.name}, ${record(r.worstVs)}`]);
   blocks.push({ facts: rows });
+
+  const po = playoffText(r.playoffs, { seasonLabel: seasonName(r.season), trophy: issue && issue.trophy });
+  if (po) {
+    blocks.push({ h: "Your playoffs" });
+    blocks.push({ p: po });
+  }
 
   blocks.push({ h: "In the news" });
   if (r.stories.length) {
