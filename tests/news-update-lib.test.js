@@ -58,7 +58,17 @@ describe("NEWS", () => {
     }
   });
 
-  it("has the playoff preview as the latest edition", () => {
-    expect(newsUpdate(NEWS, [], null).stories.map((s) => s.slug)).toEqual(["nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview"]);
+  it("has the playoffs, results then preview, as the latest edition", () => {
+    expect(newsUpdate(NEWS, [], null).stories.map((s) => s.slug)).toEqual([
+      "gerrard-wins-season-1", "matthew-knocks-out-kieran", "alicia-by-one-point",
+      "nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview",
+    ]);
+  });
+
+  it("shows only the playoff results to someone who read the preview", () => {
+    const read = ["nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview"];
+    expect(newsUpdate(NEWS, read, "gsote").unread.map((s) => [s.slug, s.featuresYou])).toEqual([
+      ["gerrard-wins-season-1", true], ["matthew-knocks-out-kieran", false], ["alicia-by-one-point", true],
+    ]);
   });
 });

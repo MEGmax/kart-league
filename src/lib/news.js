@@ -11,6 +11,80 @@
 // recording, in public/assets/news/audio/ (played by QuoteAudio); a quote without one has no play button.
 
 export const NEWS = [
+  // Playoffs (Sunday 2026-12-20). Lucas missed the night for exams; the nunchuck ban announced in the preview was
+  // reversed before the night after lobbying by Kieran (both from the commissioner). No interview was recorded, so every quote is from an earlier week's interview,
+  // said where it was. Numbers are from the night's four cups (saved as Cups 25-28: the play-in, the two
+  // semifinals, then the final, in that order) and the whole season through the final, checked with the site's
+  // compute()/playerSheet(). Ratings are left out: the cups were saved in Week 5, not the playoff week.
+  {
+    slug: "gerrard-wins-season-1",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · The final",
+    headline: "Gerrard is the Season 1 champion",
+    dek: "57 in the semifinal, 57 in the final, and a 12-point win over Matthew. The favourite never finished worse than second all night.",
+    byline: "NKL News Desk",
+    picture: { character: "Luigi" },
+    racers: ["gsote", "Matty G"],
+    body: [
+      { p: "Gerrard (gsote) is the first champion of the National Kart League. Driving Luigi, Gerrard beat Matthew (Matty G) 57 to 45 in Sunday's final, two weeks after closing the regular season with five cup wins in six." },
+      { p: "The final was over early. Gerrard won the first three races, SNES Mario Circuit 3, GBA Shy Guy Beach and GCN Waluigi Stadium, while Matthew finished third, fourth and second. That put Gerrard 15 points up with one race left. Matthew won the last race, N64 Bowser's Castle, with Gerrard second behind Matthew." },
+      { p: "Across the semifinal and the final, Gerrard scored 114 of a possible 120 points, won six of the eight races and finished second in the other two. Alicia (licia) won one of those two races, and Matthew the other." },
+      { p: "It was the result the regular season pointed to. Gerrard finishes Season 1 with 19 cup wins from 24 cups (three of them shared), both of the league's 60-point cups and 39 race wins, more than twice as many as anyone else. Against Matthew, Gerrard is now 17-3-2. Matthew had won the last cup the two raced before Sunday, 49 to 46 in Week 5. Gerrard won this one by 12." },
+      { p: "Matthew had a warning for Gerrard after Week 5." },
+      { quote: "I'd like Gerrard to take a look at the standings. He's number one for now, but that's just with the current scoring system. I'm sure when Season 1 comes around we're going to see a different way of scoring, and he should watch his back. I'm not far behind him in second place, and it sounds like he's a little bit scared.", by: "Matthew, after Week 5", audio: "commissioner-bans-nunchucks-4.m4a" },
+      { p: "Matthew did get to the final, and did it the hard way, by knocking out Kieran (Kieran4145) in the semifinal. Gerrard never had to race Kieran, the only racer in the league with a winning record against Gerrard (3-2). Gerrard said back in Week 3 that it would all work out." },
+      { quote: "I think it'll just work itself out. Kieran's okay, but I think he's a bit of a fraud. I'm not worried at all.", by: "Gerrard, after Week 3" },
+      { p: "It did, and without the help Gerrard had asked for. Gerrard argued for a nunchuck ban after Week 5, and the commissioner brought one in for the playoffs, but it was reversed before Sunday after lobbying by Kieran. Gerrard won anyway." },
+    ],
+  },
+  {
+    slug: "matthew-knocks-out-kieran",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · Semifinal",
+    headline: "The commissioner knocks out Kieran",
+    dek: "Matthew won the first two races, Kieran the last two. Matthew's 54 is the commissioner's second-best cup of the season.",
+    byline: "NKL News Desk",
+    picture: { character: "Mario" },
+    racers: ["Matty G", "Kieran4145"],
+    body: [
+      { p: "The third seed beat the second. Matthew (Matty G) beat Kieran (Kieran4145) 54 to 49 in Sunday's semifinal and went on to the final against Gerrard. Kieran had led Matthew 4-1 this season." },
+      { p: "Matthew left Yoshi, Matthew's character in 20 of 22 regular-season cups, and drove Mario. Matthew won the first race, Maple Treeway, where Kieran finished fifth, then won Koopa Cape with Kieran second. That was an 11-point lead after two races." },
+      { p: "Kieran came back. Driving Dry Bones, Kieran won N64 DK's Jungle Parkway and N64 Sherbet Land, with Matthew second in both. Two wins weren't enough to close 11 points, and Matthew went through by five. Matthew's 54 is the commissioner's second-best cup of the season, after the 57 in Week 3." },
+      { p: "It was Kieran's first night since Week 4, and Kieran had already won one fight before it. Matthew had banned nunchucks from the playoffs on, and the ban was reversed before Sunday after lobbying by Kieran. The nunchuck has been Kieran's cause all season. Matthew called Kieran a nunchuck noob in Week 3. Kieran answered in Week 4 with three cup wins out of three." },
+      { quote: "I had to come and defend my honor, and the honor of the amazing nunchuck. I'm just going to stand by my performance and let the numbers speak for themselves. So next time you think about calling me a nunchuck noob, why don't you look at that 57 points on the board.", by: "Kieran, after Week 4", audio: "kieran-answers-the-haters-2.m4a" },
+      { p: "In Week 5, Kieran called for Matthew to be impeached as commissioner. Matthew's answer then was about Kieran's record." },
+      { quote: "Kieran's got his own investigation that he should be looking at. He's only been scoring with things that are going to end up with an asterisk on his record. So it doesn't really matter what he has to say. He should deal with that himself first.", by: "Matthew, after Week 5", audio: "commissioner-bans-nunchucks-6.m4a" },
+      { p: "Kieran won the argument over the nunchuck, but not the semifinal. Kieran ends Season 1 with 5 cup wins from 8 cups, a better rate than anyone but Gerrard, and still with the league's only winning record against the champion. The record against Matthew is now 4-2." },
+    ],
+  },
+  {
+    slug: "alicia-by-one-point",
+    date: "2026-12-20",
+    season: 1,
+    week: 6,
+    edition: "Playoffs",
+    kicker: "Playoffs · Play-in and semifinal",
+    headline: "Alicia wins the play-in by one point, then gives Gerrard the closest cup of the night",
+    dek: "Jake's best cup of the season falls a point short. Alicia's best score ever, 51, falls six short of Gerrard.",
+    byline: "NKL News Desk",
+    picture: { track: "Daisy Circuit" },
+    racers: ["licia", "JJ Siwa", "gsote"],
+    body: [
+      { p: "The play-in came down to the last race. Alicia (licia) beat Jake (JJ Siwa) 46 to 45 for the last playoff spot. Lucas (Grech9), the play-in's top seed, missed the scheduled night because of exams and was out, so it was one cup between two." },
+      { p: "Alicia won GCN Peach Beach with Jake second. Jake won Wario's Gold Mine with Alicia second, the first race win on record for Jake, and they were level on 27. Alicia won DK Summit while Jake finished sixth, which made it 42 to 33 with one race to go. Then, on Grumble Volcano, Jake finished second and Alicia eighth. Jake made up eight of the nine points." },
+      { p: "Jake's 45 is Jake's best cup of the season, five better than the 40 in Week 2. After Week 4, Jake had promised as much." },
+      { quote: "Y'all can act as nonchalant as you want: \"Oh, this is my first time using nunchucks.\" The numbers speak for themselves. I'm rising. I'm rising.", by: "Jake, after Week 4", audio: "baby-peach-tiebreak-5.m4a" },
+      { p: "For Alicia, it was the first cup win that wasn't shared. Alicia's only other one was Week 1's 33-all with Gerrard." },
+      { p: "The prize was Gerrard (gsote) in the semifinal, and Alicia gave Gerrard more of a fight than anyone else did all night. Alicia was second to Gerrard on Mario Circuit, GBA Bowser Castle 3 and DS Yoshi Falls, and won Daisy Circuit, one of only two races Gerrard didn't win on Sunday. Alicia scored 51, Alicia's best cup in the league, two better than the 49 Alicia scored twice in the regular season. Gerrard scored 57." },
+      { p: "Alicia raced 25 cups in Season 1, more than anyone, every one of them as Baby Peach. Alicia asks the questions after every league night. This time the answers were on the track." },
+    ],
+  },
   // Playoff preview (Sunday 2026-12-20: play-in, semifinals and final, one cup a round). No interview yet, so
   // every quote is from an earlier week's interview, said where it was; the numbers are the final regular-season
   // standings and the cups raced together. Week 6 is the first week after seasonWeeks (5): the playoffs.
