@@ -34,7 +34,7 @@ export default function NewsUpdate({ update }) {
                 display: "grid", gridTemplateColumns: { xs: "96px minmax(0,1fr)", sm: "160px minmax(0,1fr)" }, gap: 2, py: 1.5, color: "inherit", textDecoration: "none", borderRadius: 1,
                 "&:hover .hl": { textDecoration: "underline" }, "&:focus-visible": { outline: `2px solid ${colors.gold}`, outlineOffset: 2 },
               }}>
-              <NewsPicture picture={s.picture} />
+              <NewsPicture picture={s.picture} slug={s.slug} sizes="(min-width: 600px) 160px, 96px" />
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>
                   {s.kicker}{s.featuresYou && <Box component="span" sx={{ color: colors.ink, fontWeight: 700 }}> · You're in this one</Box>}

@@ -55,7 +55,7 @@ function Story({ story }) {
           </Typography>
           <ShareStory story={story} sx={{ flexShrink: 0 }} />
         </Stack>
-        <NewsPicture picture={story.picture} sx={{ mt: 2.5 }} />
+        <NewsPicture picture={story.picture} slug={story.slug} sizes="(min-width: 1200px) 1152px, 100vw" sx={{ mt: 2.5 }} />
         <Box sx={{ mt: 3, maxWidth: 680, fontSize: "1.0625rem", lineHeight: 1.6 }}>
           {story.body.map((b, i) => b.quote ? (
             <Box component="blockquote" key={i} sx={{ m: 0, my: 3, pl: 2, borderLeft: `3px solid ${colors.gold}` }}>
@@ -103,7 +103,7 @@ function StoryList({ stories }) {
         <Box component="li" key={s.slug} sx={{ borderTop: `1px solid ${colors.line}` }}>
           <Box component={RouterLink} to={`/news/${s.slug}`}
             sx={{ display: "grid", gridTemplateColumns: { xs: "96px minmax(0,1fr)", sm: "160px minmax(0,1fr)" }, gap: 2, py: 1.5, color: "inherit", textDecoration: "none", "&:hover .hl": { textDecoration: "underline" } }}>
-            <NewsPicture picture={s.picture} />
+            <NewsPicture picture={s.picture} slug={s.slug} sizes="(min-width: 600px) 160px, 96px" />
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{s.kicker} · {fmtDate(s.date)}</Typography>
               <Typography className="hl" component="h3" sx={{ fontWeight: 700, fontSize: "1.125rem", lineHeight: 1.3 }}>{s.headline}</Typography>

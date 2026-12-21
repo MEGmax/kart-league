@@ -5,8 +5,9 @@
 //
 // A story: slug (its #/news/<slug> link), date (the night it covers), season, week, edition (optional: what
 // to call its week instead of "Week N", e.g. "Playoffs"), kicker (a short label
-// above the headline), headline, dek (the one-line summary), byline, picture (a track from TRACKS, or a
-// character), racers (league player names, linked to their season at the end of the story) and body: a list
+// above the headline), headline, dek (the one-line summary), byline, picture ({ track, cast }: a track
+// from TRACKS and the characters raced in it, lead first, drawn into the story's picture by npm run news-og;
+// optionally photo + alt, framed beside them), racers (league player names, linked to their season at the end of the story) and body: a list
 // of { p } paragraphs and { quote, by, audio } pull quotes. `audio` is the quote's clip from the interview
 // recording, in public/assets/news/audio/ (played by QuoteAudio); a quote without one has no play button.
 
@@ -28,7 +29,7 @@ export const NEWS = [
     headline: "Season 0 in review: the trial run Gerrard won",
     dek: "Six nights, 28 cups, eight racers, a nunchuck ban that didn't last, and the Golden Mushroom for Gerrard. Next: a board and a controller guide, in Season 1.",
     byline: "NKL News Desk",
-    picture: { track: "Luigi Circuit" },
+    picture: { track: "Luigi Circuit", cast: ["Luigi", "Dry Bones", "Yoshi", "Baby Peach", "Koopa Troopa"] },
     racers: ["gsote", "Kieran4145", "Matty G", "Grech9", "licia", "JJ Siwa", "unphyt"],
     body: [
       { p: "The National Kart League's first season is over, and it has a new name. It started on 8 November as Season 1. On the night of the final, the league renamed it Season 0, a trial run, and the next season is Season 1." },
@@ -62,7 +63,7 @@ export const NEWS = [
     headline: "Gerrard wins Season 0 and the Golden Mushroom",
     dek: "57 in the semifinal, 57 in the final, a 12-point win over Matthew, and the league's first trophy. The favourite never finished worse than second all night.",
     byline: "NKL News Desk",
-    picture: { photo: "golden-mushroom.jpg", alt: "The Golden Mushroom, the NKL's trophy: a gold Mario in a kart" },
+    picture: { track: "GBA Shy Guy Beach", cast: ["Luigi"], photo: "golden-mushroom.jpg", alt: "The Golden Mushroom, the NKL's trophy: a gold Mario in a kart" },
     racers: ["gsote", "Matty G", "Kieran4145"],
     body: [
       { p: "Gerrard (gsote) wins Season 0, the National Kart League's first season, and with it the Golden Mushroom, the league's trophy. Driving Luigi, Gerrard beat Matthew (Matty G) 57 to 45 in Sunday's final, two weeks after closing the regular season with five cup wins in six." },
@@ -93,7 +94,7 @@ export const NEWS = [
     headline: "The commissioner knocks out Kieran, then explains the nunchuck U-turn",
     dek: "Matthew won the first two races, Kieran the last two. Afterwards: a strike threat, a sample size, and \"There was no bribery.\"",
     byline: "NKL News Desk",
-    picture: { character: "Mario" },
+    picture: { track: "Koopa Cape", cast: ["Mario", "Dry Bones"] },
     racers: ["Matty G", "Kieran4145"],
     body: [
       { p: "The third seed beat the second. Matthew (Matty G) beat Kieran (Kieran4145) 54 to 49 in Sunday's semifinal and went on to the final against Gerrard. Kieran had led Matthew 4-1 this season." },
@@ -120,7 +121,7 @@ export const NEWS = [
     headline: "Alicia wins the play-in by one point, then gives Gerrard the closest cup of the night",
     dek: "Jake's best cup of the season falls a point short. Alicia's best score ever, 51, falls six short of Gerrard.",
     byline: "NKL News Desk",
-    picture: { track: "Daisy Circuit" },
+    picture: { track: "Daisy Circuit", cast: ["Baby Peach", "Koopa Troopa", "Luigi"] },
     racers: ["licia", "JJ Siwa", "gsote"],
     body: [
       { p: "The play-in came down to the last race. Alicia (licia) beat Jake (JJ Siwa) 46 to 45 for the last playoff spot. Lucas (Grech9), the play-in's top seed, missed the scheduled night because of exams and was out, so it was one cup between two." },
@@ -151,7 +152,7 @@ export const NEWS = [
     headline: "Nunchucks banned for everyone, starting with the playoffs",
     dek: "The commissioner moves the ban up a season. Steering controls only, and the commissioner draws Kieran in the semifinal.",
     byline: "NKL News Desk",
-    picture: { character: "Dry Bones" },
+    picture: { track: "N64 Sherbet Land", cast: ["Yoshi", "Dry Bones"] },
     racers: ["Matty G", "Kieran4145", "gsote"],
     body: [
       { p: "In Week 5, Commissioner Matthew (Matty G) announced that nunchucks would be banned effective next season. The ban now starts sooner: from Sunday's playoffs on, no racer may use a nunchuck. Steering controls only." },
@@ -175,7 +176,7 @@ export const NEWS = [
     headline: "Gerrard is the heavy favourite, and two racers have Gerrard's number",
     dek: "17 cup wins from 22 and both of the league's 60s. Gerrard didn't win five cups this season, and Kieran or Matthew won all five.",
     byline: "NKL News Desk",
-    picture: { character: "Luigi" },
+    picture: { track: "Grumble Volcano", cast: ["Luigi", "Dry Bones", "Yoshi"] },
     racers: ["gsote", "Kieran4145", "Matty G"],
     body: [
       { p: "Gerrard (gsote) is the top seed for Sunday and the clear favourite. Gerrard won 17 of the 22 cups Gerrard raced this season (three of them shared), including both of the league's 60-point cups, and averaged 46.6 points a cup. In the cups the league has race-by-race results for, Gerrard won 33 races, more than twice as many as the next racer, Matthew, with 16. Gerrard finished the regular season on a 522 rating, 73 ahead of Kieran." },
@@ -200,7 +201,7 @@ export const NEWS = [
     headline: "Three racers, one cup, one wild card: the play-in",
     dek: "Lucas, Alicia and Jake race one cup on Sunday for the last playoff spot. The winner faces Gerrard.",
     byline: "NKL News Desk",
-    picture: { track: "Mushroom Gorge" },
+    picture: { track: "Mushroom Gorge", cast: ["Dry Bones", "Baby Peach", "Koopa Troopa"] },
     racers: ["Grech9", "licia", "JJ Siwa"],
     body: [
       { p: "Sunday starts with the play-in. Lucas (Grech9), Alicia (licia) and Jake (JJ Siwa) finished fourth to sixth in the standings, and they race one cup together for the fourth and last playoff spot. The highest score takes it, and a tie for the top goes to a single-race runoff. The winner goes straight into the semifinal against Gerrard, and the final is the same night. Every round is one cup, and everyone races on steering controls under the commissioner's new nunchuck ban. The tracks haven't been picked yet." },
@@ -222,7 +223,7 @@ export const NEWS = [
     headline: "Gerrard takes five of six cups, a second 60, and the top spot",
     dek: "A perfect cup, a bathroom door that wouldn't open, and a message about nunchucks.",
     byline: "Interviews by Alicia",
-    picture: { track: "Rainbow Road" },
+    picture: { track: "Rainbow Road", cast: ["Luigi"] },
     racers: ["gsote", "Matty G", "Kieran4145"],
     body: [
       { p: "Gerrard (gsote) closed the regular season with the best night the NKL has seen. Driving Luigi, Gerrard won five of Week 5's six cups and 16 of its 24 races, and took 320 of a possible 360 points. Cup 19 was perfect: Grumble Volcano, GCN Peach Beach, Rainbow Road and DS Peach Gardens, all four won, for the league's second 60-point cup. Gerrard has both of them." },
@@ -244,7 +245,7 @@ export const NEWS = [
     headline: "Commissioner Matthew bans nunchucks from next season",
     dek: "Also announced: instant replay. Also addressed: Blue Shell Gate, and Kieran's call for an impeachment.",
     byline: "Interviews by Alicia",
-    picture: { track: "Luigi Circuit" },
+    picture: { track: "DS Yoshi Falls", cast: ["Yoshi"] },
     racers: ["Matty G", "gsote", "Kieran4145"],
     body: [
       { p: "Matthew (Matty G) opened with an announcement, made as the league's commissioner. Gerrard had just called nunchucks performance-enhancing. Matthew agreed." },
@@ -272,7 +273,7 @@ export const NEWS = [
     headline: "\"I don't need a practice round\": Lucas debuts with three race wins",
     dek: "Last in the first race, then a night that ends with the new racer fourth in the standings.",
     byline: "Interviews by Alicia",
-    picture: { character: "Dry Bones" },
+    picture: { track: "DS Delfino Square", cast: ["Dry Bones"] },
     racers: ["Grech9", "gsote"],
     body: [
       { p: "Every new NKL racer is offered a practice round. Lucas (Grech9) turned it down: \"I don't need a practice round.\" Lucas's first race in the league, Dry Dry Ruins, ended in 12th place, last of the twelve karts." },
@@ -294,7 +295,7 @@ export const NEWS = [
     headline: "Kieran answers the haters: three cups, three wins, and a 57",
     dek: "Called a fraud and a nunchuck noob while away, Kieran came back and won every cup Kieran raced.",
     byline: "Interviews by Alicia",
-    picture: { track: "Maple Treeway" },
+    picture: { track: "Maple Treeway", cast: ["Dry Bones"] },
     racers: ["Kieran4145", "gsote", "Matty G"],
     body: [
       { p: "Kieran (Kieran4145) sat out Week 3 and heard about it anyway: Gerrard called Kieran a fraud, and Matthew called Kieran a nunchuck noob. Back for Week 4, Kieran raced three of the night's four cups on Dry Bones and won all three, with 48, 46 and 57: 151 of a possible 180 points, and 9 of 12 races." },
@@ -314,7 +315,7 @@ export const NEWS = [
     headline: "Gerrard: 57 on Mario, 31 on Koopa Troopa, and \"I take offense\"",
     dek: "A cup win, a last place, and a bike Gerrard says Gerrard isn't used to.",
     byline: "Interviews by Alicia",
-    picture: { character: "Koopa Troopa" },
+    picture: { track: "Mario Circuit", cast: ["Mario", "Koopa Troopa"] },
     racers: ["gsote", "Matty G", "Kieran4145"],
     body: [
       { p: "Gerrard (gsote) raced two cups in Week 4 and got the best and the worst of the night. On Mario in the second cup, Gerrard won three of the four races and finished on 57, 18 points clear. Matthew, on Yoshi, had won the third race to get within three points, then came 12th in the last." },
@@ -336,7 +337,7 @@ export const NEWS = [
     headline: "Baby Peach Gate: the commissioner blames the alphabet",
     dek: "Alicia tied Jake on 28 and was placed fourth. Also: a Ghost Valley pick under question, and a Monday night league.",
     byline: "Interviews by Alicia",
-    picture: { character: "Baby Peach" },
+    picture: { track: "GCN Peach Beach", cast: ["Baby Peach", "Koopa Troopa"] },
     racers: ["licia", "Matty G", "JJ Siwa"],
     body: [
       { p: "In the second cup, Alicia (licia) on Baby Peach and Jake (JJ Siwa) on Koopa Troopa both finished on 28 points. Jake was placed third and Alicia fourth, and under the NKL's rotation, where a cup's winner and last place sit out the next cup, Alicia sat out the third cup. Alicia, who asks the questions in these interviews, turned one on the commissioner." },
@@ -361,7 +362,7 @@ export const NEWS = [
     headline: "Gerrard goes perfect: the NKL's first 60-point cup",
     dek: "Four races, four wins, and a few words for Matthew and Kieran afterwards.",
     byline: "Interviews by Alicia",
-    picture: { track: "DK Summit" },
+    picture: { track: "DK Summit", cast: ["Luigi"] },
     racers: ["gsote", "Matty G", "Kieran4145"],
     body: [
       { p: "Nobody had ever taken all 60 points in a cup. Then Gerrard (gsote), driving Luigi, won Moo Moo Meadows, Koopa Cape, GCN DK Mountain and DK Summit back to back in the last cup of Week 3. The league's best cup before that was 57, set by Matthew two cups earlier the same night; before Week 3 it was the 55 Gerrard and Kieran each managed on opening night." },
@@ -380,7 +381,7 @@ export const NEWS = [
     headline: "Commissioner Matthew on the cup-rigging rumours: \"I'd like to be treated as a player\"",
     dek: "The league's commissioner picks the cups and races them too. A statement is coming.",
     byline: "Interviews by Alicia",
-    picture: { track: "Moo Moo Meadows" },
+    picture: { track: "Moo Moo Meadows", cast: ["Yoshi"] },
     racers: ["Matty G", "gsote", "Kieran4145"],
     body: [
       { p: "Called a bum on camera minutes earlier, Matthew (Matty G) took the high road on Gerrard and saved the fire for the absent Kieran." },
@@ -400,7 +401,7 @@ export const NEWS = [
     headline: "Paige joins the NKL and promises \"map analysis\"",
     dek: "Back from a hiatus, a tough first night, and a warning for Gerrard and Kieran.",
     byline: "Interviews by Alicia",
-    picture: { character: "Mario" },
+    picture: { track: "Toad's Factory", cast: ["Mario"] },
     racers: ["unphyt", "gsote", "Kieran4145"],
     body: [
       { p: "Paige (unphyt) made an NKL debut in Week 3 and raced all five cups, on Yoshi for the first two and Mario for the last three. The scores were 9, 5, 33, 5 and 24. The 33, in the third cup, was good for third, ahead of Alicia; the other cups were harder against racers with two weeks of league nights already behind them." },

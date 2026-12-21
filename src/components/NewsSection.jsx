@@ -25,7 +25,7 @@ export default function NewsSection({ limit = 4 }) {
       </Box>
       <Box sx={{ display: "grid", gap: { xs: 3, md: 4 }, gridTemplateColumns: { xs: "minmax(0,1fr)", md: "minmax(0,1fr) minmax(0,1fr)" }, alignItems: "start" }}>
         <Box component={RouterLink} to={`/news/${lead.slug}`} sx={{ ...linkReset, display: "block" }}>
-          <NewsPicture picture={lead.picture} />
+          <NewsPicture picture={lead.picture} slug={lead.slug} sizes="(min-width: 900px) 560px, 100vw" />
           <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600, mt: 1.5 }}>{lead.kicker}</Typography>
           <Typography className="hl" component="h3" sx={{ fontWeight: 800, fontSize: { xs: "1.375rem", md: "1.625rem" }, lineHeight: 1.2, mt: 0.25 }}>{lead.headline}</Typography>
           <Typography sx={{ color: colors.muted, mt: 0.75 }}>{lead.dek}</Typography>
@@ -35,7 +35,7 @@ export default function NewsSection({ limit = 4 }) {
             {rest.map((s) => (
               <Box component="li" key={s.slug} sx={{ borderTop: `1px solid ${colors.line}` }}>
                 <Box component={RouterLink} to={`/news/${s.slug}`} sx={{ ...linkReset, display: "grid", gridTemplateColumns: "96px minmax(0,1fr)", gap: 1.5, py: 1.5, alignItems: "start" }}>
-                  <NewsPicture picture={s.picture} />
+                  <NewsPicture picture={s.picture} slug={s.slug} sizes="96px" />
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{s.kicker}</Typography>
                     <Typography className="hl" component="h3" sx={{ fontWeight: 700, fontSize: "1.0625rem", lineHeight: 1.3 }}>{s.headline}</Typography>

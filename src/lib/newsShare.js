@@ -12,13 +12,34 @@ export const storyPath = (slug) => `news/${slug}/`;
 export const storyImagePath = (slug) => `assets/news/og/${slug}.jpg`;
 export const FALLBACK_IMAGE = { path: "brand/og-image.png", width: 1200, height: 630, alt: "National Kart League" };
 
-// The picture a story's preview image is drawn from (tools/news-og.swift): a track picture, a character's
-// full portrait, or a photo (public/assets/news/photos/<file>, e.g. the trophy). null when it has none.
-export function pictureSource(picture) {
-  if (picture && picture.photo) return { kind: "photo", path: `assets/news/photos/${picture.photo}`, alt: picture.alt || "" };
-  if (picture && picture.track) return { kind: "track", path: `assets/tracks/${slugify(picture.track)}.webp`, alt: picture.track };
-  if (picture && picture.character) return { kind: "character", path: `assets/characters/${slugify(picture.character)}.webp`, alt: picture.character };
-  return null;
+// A story's own picture, drawn by tools/news-art.swift (npm run news-og) from its `picture`: { track, cast,
+// photo, alt }. The site shows assets/news/thumbs/<slug>-<width>.jpg (16:9, THUMB_WIDTHS wide), and the
+// story's link preview is storyImagePath(slug) (1200x630). A picture without a cast (an older story's lone
+// track, character or photo) is shown as it is instead.
+export const THUMB_WIDTHS = [320, 640, 1280];
+export const storyThumbPath = (slug, width) => `assets/news/thumbs/${slug}-${width}.jpg`;
+export const hasStoryArt = (picture) => !!(picture && Array.isArray(picture.cast) && picture.cast.length);
+
+// Where the art comes from, as paths under public/: the track picture, the photo, and the cast by name (the
+// script finds each character's full-size art).
+export function pictureArt(picture) {
+  if (!picture) return null;
+  return {
+    track: picture.track ? `assets/tracks/${slugify(picture.track)}.webp` : null,
+    photo: picture.photo ? `assets/news/photos/${picture.photo}` : null,
+    cast: picture.cast || (picture.character ? [picture.character] : []),
+  };
+}
+
+const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+// The picture's alt text: "Mario and Dry Bones on Koopa Cape"; a photo leads with its own alt.
+export function pictureAlt(picture) {
+  if (!picture) return "";
+  const cast = picture.cast || (picture.character ? [picture.character] : []);
+  const who = cast.length ? `${list(cast)}${picture.track ? ` on ${picture.track}` : ""}` : picture.track || "";
+  if (picture.photo) return [picture.alt || "", cast.length ? `with ${list(cast)}` : ""].filter(Boolean).join(", ");
+  return who;
 }
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

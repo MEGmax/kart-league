@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NEWS } from "../src/lib/news";
-import { FALLBACK_IMAGE, pictureSource, storyImagePath, storyPageHtml, storyPath } from "../src/lib/newsShare";
+import { FALLBACK_IMAGE, THUMB_WIDTHS, hasStoryArt, pictureAlt, pictureArt, storyImagePath, storyPageHtml, storyPath, storyThumbPath } from "../src/lib/newsShare";
 
 const site = "https://example.org/kart-league/";
 const story = { slug: "a-story", date: "2026-12-20", headline: "Gerrard & \"the\" <favourite>", dek: "Two racers' number." };
@@ -34,10 +34,18 @@ describe("paths", () => {
   });
 
   it("draws from the track or the character's full portrait", () => {
-    expect(pictureSource({ track: "N64 DK's Jungle Parkway" })).toEqual({ kind: "track", path: "assets/tracks/n64-dk-s-jungle-parkway.webp", alt: "N64 DK's Jungle Parkway" });
-    expect(pictureSource({ character: "Dry Bones" })).toEqual({ kind: "character", path: "assets/characters/dry-bones.webp", alt: "Dry Bones" });
-    expect(pictureSource({ photo: "golden-mushroom.jpg", alt: "The Golden Mushroom" })).toEqual({ kind: "photo", path: "assets/news/photos/golden-mushroom.jpg", alt: "The Golden Mushroom" });
-    expect(pictureSource(null)).toBeNull();
+    expect(pictureArt({ track: "N64 DK's Jungle Parkway", cast: ["Mario", "Dry Bones"] })).toEqual({ track: "assets/tracks/n64-dk-s-jungle-parkway.webp", photo: null, cast: ["Mario", "Dry Bones"] });
+    expect(pictureArt({ character: "Dry Bones" })).toEqual({ track: null, photo: null, cast: ["Dry Bones"] });
+    expect(pictureArt({ track: "Rainbow Road", cast: ["Luigi"], photo: "golden-mushroom.jpg" }).photo).toBe("assets/news/photos/golden-mushroom.jpg");
+    expect(pictureArt(null)).toBeNull();
+  });
+
+  it("describes the picture for screen readers", () => {
+    expect(pictureAlt({ track: "Koopa Cape", cast: ["Mario", "Dry Bones"] })).toBe("Mario and Dry Bones on Koopa Cape");
+    expect(pictureAlt({ track: "Luigi Circuit", cast: ["Luigi", "Yoshi", "Baby Peach"] })).toBe("Luigi, Yoshi and Baby Peach on Luigi Circuit");
+    expect(pictureAlt({ track: "Rainbow Road", cast: ["Luigi"], photo: "t.jpg", alt: "The trophy" })).toBe("The trophy, with Luigi");
+    expect(pictureAlt({ track: "DK Summit" })).toBe("DK Summit");
+    expect(storyThumbPath("x", 640)).toBe("assets/news/thumbs/x-640.jpg");
   });
 });
 
@@ -45,5 +53,16 @@ describe("NEWS", () => {
   it("has a preview picture for every story (npm run news-og)", () => {
     const missing = NEWS.filter((s) => !fs.existsSync(new URL(`../public/${storyImagePath(s.slug)}`, import.meta.url)));
     expect(missing.map((s) => s.slug)).toEqual([]);
+  });
+
+  it("has its picture in every size for every story with a cast (npm run news-og)", () => {
+    const missing = NEWS.filter((s) => hasStoryArt(s.picture))
+      .flatMap((s) => THUMB_WIDTHS.map((w) => storyThumbPath(s.slug, w)))
+      .filter((p) => !fs.existsSync(new URL(`../public/${p}`, import.meta.url)));
+    expect(missing).toEqual([]);
+  });
+
+  it("gives every new story a cast, so it gets a drawn picture", () => {
+    expect(NEWS.filter((s) => !hasStoryArt(s.picture)).map((s) => s.slug)).toEqual([]);
   });
 });
