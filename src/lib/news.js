@@ -74,7 +74,7 @@ export const NEWS = [
       { p: "The final was over early. Gerrard won the first three races, SNES Mario Circuit 3, GBA Shy Guy Beach and GCN Waluigi Stadium, while Matthew finished third, fourth and second. That put Gerrard 15 points up with one race left. Matthew won the last race, N64 Bowser's Castle, with Gerrard second behind Matthew." },
       { p: "Across the semifinal and the final, Gerrard scored 114 of a possible 120 points, won six of the eight races and finished second in the other two. Alicia (licia) won one of those two races, and Matthew the other." },
       { p: "Before the final, Matthew had been talking about Gerrard on the forum. Asked afterwards whether Gerrard had used that as motivation:" },
-      { quote: "I did. I translated all of that hate and anger onto the track, and I put belt to ass. Simple as that.", by: "Gerrard, after the final", audio: "gerrard-wins-season-0-1.m4a" },
+      { quote: "I did. I translated all of that hate and anger onto the track, and I put belt to a**. Simple as that.", by: "Gerrard, after the final", audio: "gerrard-wins-season-0-1.m4a" },
       { p: "Matthew didn't argue." },
       { quote: "Gerrard got in my head. You know, he's the only karter to ever score 60 points in a night, and he was on pace for that at the beginning. I hope to come back stronger in Season 1 and invest in some more training facilities, and, you know, always look on the bright side. Gerrard's a good racer, and he deserved it tonight.", by: "Matthew, after the final", audio: "gerrard-wins-season-0-2.m4a" },
       { p: "Matthew did stop the 60. Matthew winning the last race was all that kept Gerrard from a third perfect cup." },
