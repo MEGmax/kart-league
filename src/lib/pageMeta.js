@@ -14,6 +14,7 @@ const PAGES = {
   "/playoffs": ["Playoffs", "The playoff picture: seeds, the bracket and who's on the bubble."],
   "/rules": ["Rules", "How the league works: scoring, qualifying, tiebreakers and playoffs."],
   "/whats-new": ["What's new", "Every update to the site, newest first: new features, changes and fixes."],
+  "/terms": ["Terms and conditions", "The league's terms: accounts, fair play, comments, recordings, emails, and what the site keeps about you."],
   "/contact": ["Contact", "Email the league or Commissioner Matthew about results, disputes, joining or the site."],
   "/add": ["Add results", "Record a cup night's results."],
   "/upload": ["Upload results", "Upload a night's results photos and save the cups."],

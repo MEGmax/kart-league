@@ -115,6 +115,11 @@ function AuthForm() {
             autoComplete={up ? "new-password" : "current-password"} inputProps={{ minLength: 6 }}
             helperText={up ? "At least 6 characters." : ""} required
           />
+          {up && (
+            <Typography sx={{ color: colors.muted, fontSize: "0.875rem" }}>
+              By creating an account you agree to the league's <RouterLink to="/terms" style={{ color: colors.link }}>terms and conditions</RouterLink>.
+            </Typography>
+          )}
           {linkError && !error && !msg && <Alert severity="warning" onClose={clearLinkError}>{linkError}</Alert>}
           {error && <Alert severity="error">{error}</Alert>}
           {msg && <Alert severity="info">{msg}</Alert>}

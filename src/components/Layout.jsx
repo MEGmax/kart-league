@@ -197,6 +197,9 @@ export default function Layout() {
             <Typography component={RouterLink} to="/contact" sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}>
               Contact
             </Typography>
+            <Typography component={RouterLink} to="/terms" sx={{ color: colors.link, fontWeight: 600, py: 1.25 }}>
+              Terms
+            </Typography>
             <Typography
               component={RouterLink}
               to="/account"

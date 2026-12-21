@@ -20,6 +20,7 @@ const NewsPage = lazy(() => import("./pages/NewsPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const NewsletterPage = lazy(() => import("./pages/NewsletterPage"));
 const ReleaseNotesPage = lazy(() => import("./pages/ReleaseNotesPage"));
+const TermsPage = lazy(() => import("./pages/TermsPage"));
 
 // Old links (and cup night emails already sent) used #/events, #/race and #/cups. History is now part of
 // Schedule, Rivals and Records are part of Stats, and Unclaimed is the "Is this you?" notification on your profile.
@@ -71,6 +72,8 @@ export default function App() {
                 <Route path="rules" element={page(RulesPage)} />
                 <Route path="contact" element={page(ContactPage)} />
                 <Route path="whats-new" element={page(ReleaseNotesPage)} />
+                <Route path="terms" element={page(TermsPage)} />
+                <Route path="privacy" element={<Navigate to="/terms" replace />} />
                 <Route path="newsletter" element={page(NewsletterPage)} />
                 <Route path="newsletter/:slug" element={page(NewsletterPage)} />
                 <Route path="add" element={page(AddPage)} />
