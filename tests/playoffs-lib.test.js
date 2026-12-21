@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bracketOrder, playoffFormat, playoffPicture } from "../src/lib/playoffs.js";
+import { bracketOrder, playoffFormat, playoffPicture, playoffResults } from "../src/lib/playoffs.js";
 import { DEFAULT_LEAGUE } from "../src/lib/constants.js";
 
 const ranked = (n) => Array.from({ length: n }, (_, i) => ({ rank: i + 1, player: { id: `p${i + 1}`, name: `P${i + 1}` } }));
@@ -79,5 +79,43 @@ describe("other formats", () => {
     expect(p.direct).toHaveLength(7);
     expect(ids(p.playIn)).toEqual(["p8", "p9"]);
     expect(p.rounds[0].map(match)[0]).toEqual(["p1", "Wild card"]);
+  });
+});
+
+describe("playoffResults: the bracket filled in from the cups raced", () => {
+  const L = { ...DEFAULT_LEAGUE }; // 4 spots, the top 3 straight in, 4th–7th race the play-in
+  const pic = playoffPicture(ranked(6), L); // play-in: p4, p5, p6
+  const cup = (id, rows) => ({ id, cup: id, res: rows.map(([p, pts]) => ({ p, pts })) });
+  const name = (slot) => (slot.s ? slot.s.player.id : slot.note);
+
+  it("is all TBD before a cup is raced", () => {
+    const r = playoffResults(pic, []);
+    expect(r.playIn.winner).toBeNull();
+    expect(r.rounds[0].map((m) => [name(m.a), name(m.b), m.winner])).toEqual([["p1", "Wild card", null], ["p2", "p3", null]]);
+    expect(r.champion).toBeNull();
+  });
+
+  it("fills in the play-in, the semifinals (separate cups) and the final", () => {
+    const r = playoffResults(pic, [
+      cup("pi", [["p4", 30], ["p5", 46], ["p6", 45]]),
+      cup("s1", [["p2", 49], ["p3", 54]]),
+      cup("s2", [["p1", 57], ["p5", 51]]),
+      cup("f", [["p1", 57], ["p3", 45]]),
+    ]);
+    expect(r.playIn.winner.player.id).toBe("p5");
+    expect(r.playIn.totals.map((t) => t.pts)).toEqual([30, 46, 45]);
+    expect(r.rounds[0].map((m) => [name(m.a), m.a.pts, name(m.b), m.b.pts, m.winner])).toEqual([["p1", 57, "p5", 51, "a"], ["p2", 49, "p3", 54, "b"]]);
+    expect(r.rounds[1].map((m) => [name(m.a), m.a.pts, name(m.b), m.b.pts, m.winner, m.cups.map((c) => c.id)])).toEqual([["p1", 57, "p3", 45, "a", ["f"]]]);
+    expect(r.champion.player.id).toBe("p1");
+  });
+
+  it("works when all four semifinalists race one cup together, and leaves a tie undecided", () => {
+    const noPlayIn = playoffPicture(ranked(4), { ...L, playInRacers: 0 });
+    const r = playoffResults(noPlayIn, [cup("semis", [["p1", 50], ["p4", 40], ["p2", 30], ["p3", 30]])]);
+    expect(r.playIn).toBeNull();
+    expect(r.rounds[0].map((m) => m.winner)).toEqual(["a", null]);
+    expect(r.rounds[1][0].a.s.player.id).toBe("p1");
+    expect(r.rounds[1][0].b.note).toBe("TBD");
+    expect(r.champion).toBeNull();
   });
 });

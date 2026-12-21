@@ -60,6 +60,9 @@ const RETRO = [
 ];
 export const TRACKS = NITRO.concat(RETRO);
 
+// The champion's trophy, shown on the Playoffs page once the final is decided (null: no trophy picture).
+export const TROPHY = { name: "the Golden Mushroom", alt: "The Golden Mushroom, the NKL's trophy: a gold Mario in a kart", photo: "assets/news/photos/golden-mushroom.jpg" };
+
 // A picture of each track (public/assets/tracks, made by tools/tracks.py), or null for a custom track.
 export function trackSrc(track) {
   if (TRACKS.indexOf(track) < 0) return null;
