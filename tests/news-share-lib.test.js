@@ -36,6 +36,7 @@ describe("paths", () => {
   it("draws from the track or the character's full portrait", () => {
     expect(pictureSource({ track: "N64 DK's Jungle Parkway" })).toEqual({ kind: "track", path: "assets/tracks/n64-dk-s-jungle-parkway.webp", alt: "N64 DK's Jungle Parkway" });
     expect(pictureSource({ character: "Dry Bones" })).toEqual({ kind: "character", path: "assets/characters/dry-bones.webp", alt: "Dry Bones" });
+    expect(pictureSource({ photo: "golden-mushroom.jpg", alt: "The Golden Mushroom" })).toEqual({ kind: "photo", path: "assets/news/photos/golden-mushroom.jpg", alt: "The Golden Mushroom" });
     expect(pictureSource(null)).toBeNull();
   });
 });

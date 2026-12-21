@@ -12,9 +12,10 @@ export const storyPath = (slug) => `news/${slug}/`;
 export const storyImagePath = (slug) => `assets/news/og/${slug}.jpg`;
 export const FALLBACK_IMAGE = { path: "brand/og-image.png", width: 1200, height: 630, alt: "National Kart League" };
 
-// The picture a story's preview image is drawn from (tools/news-og.swift): a track picture, or a character's
-// full portrait. null when it has neither.
+// The picture a story's preview image is drawn from (tools/news-og.swift): a track picture, a character's
+// full portrait, or a photo (public/assets/news/photos/<file>, e.g. the trophy). null when it has none.
 export function pictureSource(picture) {
+  if (picture && picture.photo) return { kind: "photo", path: `assets/news/photos/${picture.photo}`, alt: picture.alt || "" };
   if (picture && picture.track) return { kind: "track", path: `assets/tracks/${slugify(picture.track)}.webp`, alt: picture.track };
   if (picture && picture.character) return { kind: "character", path: `assets/characters/${slugify(picture.character)}.webp`, alt: picture.character };
   return null;

@@ -58,17 +58,22 @@ describe("NEWS", () => {
     }
   });
 
-  it("has the playoffs, results then preview, as the latest edition", () => {
+  it("has the playoffs, the season review and results then preview, as the latest edition", () => {
     expect(newsUpdate(NEWS, [], null).stories.map((s) => s.slug)).toEqual([
-      "gerrard-wins-season-1", "matthew-knocks-out-kieran", "alicia-by-one-point",
+      "season-0-in-review", "gerrard-wins-season-0", "matthew-knocks-out-kieran", "alicia-by-one-point",
       "nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview",
     ]);
   });
 
-  it("shows only the playoff results to someone who read the preview", () => {
+  it("shows only the season review and the playoff results to someone who read the preview", () => {
     const read = ["nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview"];
     expect(newsUpdate(NEWS, read, "gsote").unread.map((s) => [s.slug, s.featuresYou])).toEqual([
-      ["gerrard-wins-season-1", true], ["matthew-knocks-out-kieran", false], ["alicia-by-one-point", true],
+      ["season-0-in-review", true], ["gerrard-wins-season-0", true], ["matthew-knocks-out-kieran", false], ["alicia-by-one-point", true],
     ]);
+  });
+
+  it("shows just the season review to someone who read the playoff results", () => {
+    const read = ["gerrard-wins-season-0", "matthew-knocks-out-kieran", "alicia-by-one-point", "nunchucks-banned-for-playoffs", "gerrard-the-favourite", "play-in-preview"];
+    expect(newsUpdate(NEWS, read, "licia").unread.map((s) => s.slug)).toEqual(["season-0-in-review"]);
   });
 });
