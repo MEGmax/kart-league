@@ -67,7 +67,7 @@ function Champion({ s, final, season }) {
     <Box component="section" aria-label="Champion" sx={{ mb: 4, py: 2.5, borderTop: `2px solid ${colors.gold}`, borderBottom: `1px solid ${colors.line}`, display: "flex", alignItems: "center", gap: { xs: 2, sm: 3 }, flexWrap: "wrap" }}>
       <RacerFace who={s.player} character={s.main && s.main.name} size={88} />
       <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
-        <Typography sx={{ color: colors.gold, fontWeight: 700, fontSize: "0.9375rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>{season ? `${season} champion` : "Champion"}</Typography>
+        <Typography sx={{ color: colors.gold, fontWeight: 700, fontSize: "0.9375rem" }}>{season ? `${season} champion` : "Champion"}</Typography>
         <Typography component="h2" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", md: "2.25rem" }, lineHeight: 1.1 }}>{s.player.name}</Typography>
         <Typography sx={{ color: colors.muted, mt: 0.5 }}>
           Won the final {won.pts}–{lost.pts} against {lost.s.player.name}.{TROPHY ? ` Winner of ${TROPHY.name}.` : ""}

@@ -15,6 +15,7 @@ import { playerSlug, seasonName } from "../lib/standings";
 import { useLeagueData } from "../context/LeagueDataContext";
 import { colors } from "../theme";
 import NewsPicture from "../components/NewsPicture";
+import FeatureTag from "../components/FeatureTag";
 import RacerFace from "../components/RacerFace";
 import QuoteAudio from "../components/QuoteAudio";
 import ShareStory from "../components/ShareStory";
@@ -43,6 +44,7 @@ function Story({ story }) {
     <Container maxWidth="md" sx={{ py: { xs: 3, md: 4 } }}>
       <Link component={RouterLink} to="/news" sx={{ color: colors.link }}>League news</Link>
       <Box component="article" sx={{ mt: 2 }}>
+        <FeatureTag feature={story.feature} sx={{ mb: 0.25 }} />
         <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{story.kicker}</Typography>
         <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: "1.75rem", md: "2.25rem" }, lineHeight: 1.15, mt: 0.5 }}>{story.headline}</Typography>
         <Typography sx={{ color: colors.muted, fontSize: "1.125rem", mt: 1 }}>{story.dek}</Typography>
@@ -105,6 +107,7 @@ function StoryList({ stories }) {
             sx={{ display: "grid", gridTemplateColumns: { xs: "96px minmax(0,1fr)", sm: "160px minmax(0,1fr)" }, gap: 2, py: 1.5, color: "inherit", textDecoration: "none", "&:hover .hl": { textDecoration: "underline" } }}>
             <NewsPicture picture={s.picture} slug={s.slug} sizes="(min-width: 600px) 160px, 96px" />
             <Box sx={{ minWidth: 0 }}>
+              <FeatureTag feature={s.feature} />
               <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>{s.kicker} · {fmtDate(s.date)}</Typography>
               <Typography className="hl" component="h3" sx={{ fontWeight: 700, fontSize: "1.125rem", lineHeight: 1.3 }}>{s.headline}</Typography>
               <Typography sx={{ color: colors.muted, display: { xs: "none", sm: "block" }, mt: 0.25 }}>{s.dek}</Typography>
@@ -112,6 +115,28 @@ function StoryList({ stories }) {
           </Box>
         </Box>
       ))}
+    </Box>
+  );
+}
+
+// A season's feature stories as big cards side by side, under a gold rule: the champion's story and the
+// season review, apart from the week-by-week list.
+function Features({ stories }) {
+  return (
+    <Box component="section" aria-labelledby="features-title" sx={{ mb: 4, pt: 1.5, borderTop: `2px solid ${colors.gold}` }}>
+      <Typography id="features-title" component="h2" sx={{ fontWeight: 700, fontSize: "1.25rem", mb: 1.5 }}>{seasonName(stories[0].season)} finale</Typography>
+      <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: { xs: 3, sm: 2.5 }, gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2, minmax(0,1fr))" } }}>
+        {stories.map((s) => (
+          <Box component="li" key={s.slug}>
+            <Box component={RouterLink} to={`/news/${s.slug}`} sx={{ display: "block", color: "inherit", textDecoration: "none", "&:hover .hl": { textDecoration: "underline" } }}>
+              <NewsPicture picture={s.picture} slug={s.slug} sizes="(min-width: 900px) 440px, (min-width: 600px) 50vw, 100vw" />
+              <FeatureTag feature={s.feature} sx={{ mt: 1.25 }} />
+              <Typography className="hl" component="h3" sx={{ fontWeight: 800, fontSize: { xs: "1.25rem", md: "1.375rem" }, lineHeight: 1.2, mt: 0.25 }}>{s.headline}</Typography>
+              <Typography sx={{ color: colors.muted, mt: 0.5 }}>{s.dek}</Typography>
+            </Box>
+          </Box>
+        ))}
+      </Box>
     </Box>
   );
 }
@@ -136,6 +161,8 @@ function NewsList() {
   const asked = weeks.find((w) => w.season === askedSeason && String(w.week) === params.get("week"));
   const value = asked ? asked.key : "all";
   const stories = asked ? NEWS.filter((s) => s.season === asked.season && s.week === asked.week) : NEWS;
+  // With every week showing, the newest season's feature stories lead the page on their own.
+  const features = asked ? [] : NEWS.filter((s) => s.feature && s.season === latestSeason);
   const label = (w) => (manySeasons ? `S${w.season - 1} · ${w.name}` : w.name);
 
   function pick(key) {
@@ -163,7 +190,8 @@ function NewsList() {
           ))}
         </ToggleButtonGroup>
       )}
-      <StoryList stories={stories} />
+      {features.length > 0 && <Features stories={features} />}
+      <StoryList stories={stories.filter((s) => !features.includes(s))} />
     </Container>
   );
 }

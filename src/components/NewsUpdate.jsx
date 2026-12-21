@@ -9,6 +9,7 @@ import Button from "@mui/material/Button";
 import { fmtDate } from "../lib/constants";
 import { colors } from "../theme";
 import NewsPicture from "./NewsPicture";
+import FeatureTag from "./FeatureTag";
 import { plural } from "./PageBits";
 
 export default function NewsUpdate({ update }) {
@@ -36,6 +37,7 @@ export default function NewsUpdate({ update }) {
               }}>
               <NewsPicture picture={s.picture} slug={s.slug} sizes="(min-width: 600px) 160px, 96px" />
               <Box sx={{ minWidth: 0 }}>
+                <FeatureTag feature={s.feature} />
                 <Typography sx={{ color: colors.muted, fontSize: "0.875rem", fontWeight: 600 }}>
                   {s.kicker}{s.featuresYou && <Box component="span" sx={{ color: colors.ink, fontWeight: 700 }}> · You're in this one</Box>}
                 </Typography>

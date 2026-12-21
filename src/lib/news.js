@@ -4,7 +4,9 @@
 // out here rather than computed.
 //
 // A story: slug (its #/news/<slug> link), date (the night it covers), season, week, edition (optional: what
-// to call its week instead of "Week N", e.g. "Playoffs"), kicker (a short label
+// to call its week instead of "Week N", e.g. "Playoffs"), feature (optional: a season's big stories, the
+// champion's and the season review, tagged in gold everywhere and shown together at the top of the News
+// page: "Champion" gets a trophy, anything else a star), kicker (a short label
 // above the headline), headline, dek (the one-line summary), byline, picture ({ track, cast }: a track
 // from TRACKS and the characters raced in it, lead first, drawn into the story's picture by npm run news-og;
 // optionally photo + alt, framed beside them), racers (league player names, linked to their season at the end of the story) and body: a list
@@ -21,6 +23,7 @@ export const NEWS = [
   // are the final Week 5 ones (playoff cups don't move ratings).
   {
     slug: "season-0-in-review",
+    feature: "Season review",
     date: "2026-12-20",
     season: 1,
     week: 6,
@@ -55,6 +58,7 @@ export const NEWS = [
   },
   {
     slug: "gerrard-wins-season-0",
+    feature: "Champion",
     date: "2026-12-20",
     season: 1,
     week: 6,
