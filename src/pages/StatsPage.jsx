@@ -2,6 +2,7 @@
 // wins, win streaks, best cup, best head-to-head, cups raced and last places. The two headline boards show
 // the top 5, the rest the top 3 (more on a tie) and, when you're signed in and further down, your own place under them. A row opens that
 // racer's season (#/standings/<name>). Numbers from playerSheet()/leaderboard() in src/lib/playerStats.js.
+// Last, the swear jar (components/SwearJar.jsx): curses in the season's interviews, from src/lib/swearJar.js.
 // Old #/rivals and #/records links land here.
 import { useMemo } from "react";
 import { Link as RouterLink } from "react-router-dom";
@@ -19,6 +20,7 @@ import { fmtDate } from "../lib/constants";
 import { colors } from "../theme";
 import RacerFace from "../components/RacerFace";
 import SeasonPicker, { useSeason } from "../components/SeasonPicker";
+import SwearJar from "../components/SwearJar";
 import { Loading, PageTitle, plural } from "../components/PageBits";
 
 const TOP = { hero: 5, other: 3 }; // places shown on the two headline boards and on the rest
@@ -125,7 +127,9 @@ export default function StatsPage() {
   const players = st.players;
   const name = (id) => (players.find((p) => p.id === id) || {}).name || "?";
   const me = user && !demo ? players.find((p) => (p.userId || p.user_id) === user.id) : null;
-  const hrefOf = (e) => `/standings/${encodeURIComponent(playerSlug(players, e.s.player))}`;
+  const linkOf = (player) => `/standings/${encodeURIComponent(playerSlug(players, player))}`;
+  const hrefOf = (e) => linkOf(e.s.player);
+  const mainOf = (id) => { const e = entries.find((x) => x.id === id); return e && e.s.main ? e.s.main.name : undefined; };
   const all = boards(name);
   const props = { entries, myId: me ? me.id : null, hrefOf };
 
@@ -149,6 +153,7 @@ export default function StatsPage() {
             Top 3 and last places count the league's racers only, not the computer players. A head-to-head is cups both racers raced, won by whoever
             scored more; a tie counts half.
           </Typography>
+          {!demo && <SwearJar season={season} seasonWeeks={m.plan.seasonWeeks} players={players} mainOf={mainOf} hrefOf={linkOf} myId={props.myId} />}
         </>
       )}
     </Container>
